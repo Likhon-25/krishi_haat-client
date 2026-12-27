@@ -1,2 +1,12 @@
 @import "tailwindcss";
 
+@theme {
+  --color-navy: #092742;
+  --color-ghost: #FEFFFA;
+  --color-pear: #D4F800;
+}
+
+body {
+  background-color: var(--color-ghost);
+  color: var(--color-navy);
+}
