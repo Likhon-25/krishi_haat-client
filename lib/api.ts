@@ -1,26 +1,37 @@
-export async function apiFetch(path: string, options: RequestInit = {}) {
-  const tokenResponse = await fetch(
-    (process.env.NEXT_PUBLIC_APP_URL as string) + "/api/auth/token",
-    { credentials: "include" },
-  );
-  const tokenJson = await tokenResponse.json();
-  const token = tokenJson.token;
+export type ApiFetchOptions = RequestInit & {
+  auth?: boolean;
+};
 
-  const headers = new Headers(options.headers);
+export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
+  const { auth = true, ...requestOptions } = options;
+  const headers = new Headers(requestOptions.headers);
+
+  if (auth) {
+    const tokenResponse = await fetch(
+      (process.env.NEXT_PUBLIC_APP_URL as string) + "/api/auth/token",
+      { credentials: "include" },
+    );
+    const tokenJson = await tokenResponse.json();
+    const token = tokenJson.token;
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
   const isBinaryBody =
-    options.body instanceof Blob ||
-    options.body instanceof FormData ||
-    options.body instanceof ArrayBuffer ||
-    options.body instanceof URLSearchParams;
+    requestOptions.body instanceof Blob ||
+    requestOptions.body instanceof FormData ||
+    requestOptions.body instanceof ArrayBuffer ||
+    requestOptions.body instanceof URLSearchParams;
 
-  if (options.body !== undefined && !isBinaryBody && !headers.has("Content-Type")) {
+  if (
+    requestOptions.body !== undefined &&
+    !isBinaryBody &&
+    !headers.has("Content-Type")
+  ) {
     headers.set("Content-Type", "application/json");
   }
 
-  headers.set("Authorization", `Bearer ${token}`);
-
   const response = await fetch(process.env.NEXT_PUBLIC_API_URL + path, {
-    ...options,
+    ...requestOptions,
     headers,
   });
 

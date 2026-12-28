@@ -1,12 +1,68 @@
-import { mockData } from "@/components/dashboard/mockData";
+"use client";
 
-const paymentStatusClass: Record<string, string> = {
-  VALID: "bg-green-100 text-green-700",
-  FAILED: "bg-red-100 text-red-700",
-  CANCELLED: "bg-gray-100 text-gray-600",
-};
+import { useEffect, useState } from "react";
+import { useSession } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 
 export default function PaymentsPage() {
+  const { data: session, isPending } = useSession();
+
+  const [payments, setPayments] = useState<any[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadPayments() {
+      if (isPending) return;
+      setLoading(true);
+      try {
+        const data = await apiFetch("/api/payments/my") as any[];
+        setPayments(data);
+        setError("");
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load payments.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    if (!isPending) {
+      loadPayments();
+    }
+  }, [isPending]);
+
+  if (isPending) {
+    return (
+      <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-6 text-sm text-navy/60">
+        Loading...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700">
+        {error}
+      </div>
+    );
+  }
+
+  if (payments.length === 0) {
+    return (
+      <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-6 text-sm text-navy/60">
+        No payments yet
+      </div>
+    );
+  }
+
+  const paymentStatusClass: Record<string, string> = {
+    VALID: "bg-green-100 text-green-700",
+    FAILED: "bg-red-100 text-red-700",
+    CANCELLED: "bg-gray-100 text-gray-600",
+  };
+
   return (
     <div>
       <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">
@@ -27,26 +83,28 @@ export default function PaymentsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-navy/10">
-              {mockData.payments.map((payment) => (
-                <tr key={payment.id}>
+              {payments.map((payment) => (
+                <tr key={payment._id}>
                   <td className="px-5 py-4 font-semibold text-navy">
-                    {payment.item}
+                    {payment.batchTitle || payment.cropName}
                   </td>
                   <td className="px-5 py-4 font-semibold text-navy">
-                    BDT {payment.amount.toLocaleString()}
+                    BDT {payment.totalAmount.toLocaleString()}
                   </td>
                   <td className="px-5 py-4 text-navy/70">
-                    {payment.transactionId}
+                    {payment.tranId}
                   </td>
                   <td className="px-5 py-4 text-navy/70">{payment.method}</td>
                   <td className="px-5 py-4">
                     <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentStatusClass[payment.status]}`}
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentStatusClass[payment.paymentStatus] ?? "bg-slate-100 text-slate-700"}`}
                     >
-                      {payment.status}
+                      {paymentStatusLabel[payment.paymentStatus] ?? payment.paymentStatus}
                     </span>
                   </td>
-                  <td className="px-5 py-4 text-navy/70">{payment.date}</td>
+                  <td className="px-5 py-4 text-navy/70">
+                    {payment.createdAt ? new Date(payment.createdAt).toLocaleDateString() : ""}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -55,22 +113,20 @@ export default function PaymentsPage() {
       </div>
 
       <div className="mt-6 grid gap-4 md:hidden">
-        {mockData.payments.map((payment) => (
+        {payments.map((payment) => (
           <div
-            key={payment.id}
+            key={payment._id}
             className="rounded-2xl border border-navy/10 bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-semibold text-navy">{payment.item}</p>
-                <p className="mt-0.5 text-sm text-navy/65">
-                  {payment.transactionId}
-                </p>
+                <p className="font-semibold text-navy">{payment.batchTitle || payment.cropName}</p>
+                <p className="mt-0.5 text-sm text-navy/65">{payment.tranId}</p>
               </div>
               <span
-                className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentStatusClass[payment.status]}`}
+                className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentStatusClass[payment.paymentStatus] ?? "bg-slate-100 text-slate-700"}`}
               >
-                {payment.status}
+                {paymentStatusLabel[payment.paymentStatus] ?? payment.paymentStatus}
               </span>
             </div>
 
@@ -78,7 +134,7 @@ export default function PaymentsPage() {
               <div>
                 <dt className="text-xs text-navy/50">Amount</dt>
                 <dd className="mt-0.5 font-semibold text-navy">
-                  BDT {payment.amount.toLocaleString()}
+                  BDT {payment.totalAmount.toLocaleString()}
                 </dd>
               </div>
               <div>
@@ -87,10 +143,10 @@ export default function PaymentsPage() {
                   {payment.method}
                 </dd>
               </div>
-              <div className="col-span-2">
+              <div>
                 <dt className="text-xs text-navy/50">Date</dt>
                 <dd className="mt-0.5 font-semibold text-navy">
-                  {payment.date}
+                  {payment.createdAt ? new Date(payment.createdAt).toLocaleDateString() : ""}
                 </dd>
               </div>
             </dl>
@@ -100,3 +156,9 @@ export default function PaymentsPage() {
     </div>
   );
 }
+
+const paymentStatusLabel: Record<string, string> = {
+  paid: "Paid",
+  unpaid: "Unpaid",
+  refund_pending: "Refund Pending",
+};
