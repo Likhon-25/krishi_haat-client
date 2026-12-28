@@ -1,0 +1,799 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useSession } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
+
+const districts = [
+  "Bagerhat",
+  "Bandarban",
+  "Barguna",
+  "Barishal",
+  "Bhola",
+  "Bogura",
+  "Brahmanbaria",
+  "Chandpur",
+  "Chapainawabganj",
+  "Chattogram",
+  "Chuadanga",
+  "Cox's Bazar",
+  "Cumilla",
+  "Dhaka",
+  "Dinajpur",
+  "Faridpur",
+  "Feni",
+  "Gaibandha",
+  "Gazipur",
+  "Gopalganj",
+  "Habiganj",
+  "Jamalpur",
+  "Jashore",
+  "Jhalokathi",
+  "Jhenaidah",
+  "Joypurhat",
+  "Khagrachhari",
+  "Khulna",
+  "Kishoreganj",
+  "Kurigram",
+  "Kushtia",
+  "Lakshmipur",
+  "Lalmonirhat",
+  "Madaripur",
+  "Magura",
+  "Manikganj",
+  "Meherpur",
+  "Moulvibazar",
+  "Munshiganj",
+  "Mymensingh",
+  "Naogaon",
+  "Narail",
+  "Narayanganj",
+  "Narsingdi",
+  "Natore",
+  "Netrokona",
+  "Nilphamari",
+  "Noakhali",
+  "Pabna",
+  "Panchagarh",
+  "Patuakhali",
+  "Pirojpur",
+  "Rajbari",
+  "Rajshahi",
+  "Rangamati",
+  "Rangpur",
+  "Satkhira",
+  "Shariatpur",
+  "Sherpur",
+  "Sirajganj",
+  "Sunamganj",
+  "Sylhet",
+  "Tangail",
+  "Thakurgaon",
+];
+
+type SessionUser = {
+  name?: string;
+  email?: string;
+  farmName?: string;
+  isVerified?: boolean;
+};
+
+type FormState = {
+  crop: string;
+  title: string;
+  description: string;
+  district: string;
+  harvestDate: string;
+  totalKg: string;
+  pricePerKg: string;
+  minOrder: string;
+  deliveryCharge: string;
+};
+
+type FormErrors = Partial<Record<keyof FormState, string>> & {
+  image?: string;
+};
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const allowedImageTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+];
+
+type CropItem = {
+  _id: string;
+  name: string;
+  category: string;
+};
+
+type BatchSummary = {
+  _id: string;
+  title: string;
+  cropName: string;
+  status: string;
+  totalKg: number;
+  availableKg: number;
+  pricePerKg: number;
+};
+
+const statusClass: Record<string, string> = {
+  open: "bg-green-100 text-green-700",
+  dispatched: "bg-amber-100 text-amber-700",
+  delivered: "bg-blue-100 text-blue-700",
+  cancelled: "bg-gray-100 text-gray-600",
+};
+
+const statusLabel: Record<string, string> = {
+  open: "Open",
+  dispatched: "Dispatched",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+const emptyForm: FormState = {
+  crop: "",
+  title: "",
+  description: "",
+  district: "",
+  harvestDate: "",
+  totalKg: "",
+  pricePerKg: "",
+  minOrder: "",
+  deliveryCharge: "",
+};
+
+const inputClass =
+  "mt-2 w-full rounded-xl border border-navy/20 bg-ghost px-4 py-3 text-sm text-navy outline-none transition placeholder:text-navy/40 focus:border-navy focus:ring-2 focus:ring-pear disabled:cursor-not-allowed";
+const readOnlyClass =
+  "mt-2 w-full cursor-not-allowed rounded-xl border border-navy/20 bg-navy/5 px-4 py-3 text-sm text-navy/60 outline-none";
+const errorClass = "mt-1.5 text-xs font-medium text-red-600";
+
+export default function AddBatchPage() {
+  const { data: session } = useSession();
+  const user = session?.user as SessionUser | undefined;
+  const isVerified = Boolean(user?.isVerified);
+
+  const [form, setForm] = useState<FormState>(emptyForm);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [serverError, setServerError] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+
+  const [crops, setCrops] = useState<CropItem[]>([]);
+  const [cropsLoading, setCropsLoading] = useState(true);
+  const [cropsError, setCropsError] = useState("");
+  const [myBatches, setMyBatches] = useState<BatchSummary[]>([]);
+  const [batchesLoading, setBatchesLoading] = useState(false);
+  const [batchesError, setBatchesError] = useState("");
+
+  async function loadCrops(showLoading = false) {
+    if (showLoading) {
+      setCropsLoading(true);
+    }
+
+    try {
+      const data = (await apiFetch("/api/crops")) as CropItem[];
+      setCrops(Array.isArray(data) ? data : []);
+      setCropsError("");
+    } catch (error) {
+      setCropsError(
+        error instanceof Error ? error.message : "Failed to load crops.",
+      );
+    } finally {
+      if (showLoading) {
+        setCropsLoading(false);
+      }
+    }
+  }
+
+  async function loadMyBatches(showLoading = false) {
+    if (showLoading) {
+      setBatchesLoading(true);
+    }
+
+    try {
+      const data = (await apiFetch("/api/batches/my")) as BatchSummary[];
+      setMyBatches(Array.isArray(data) ? data : []);
+      setBatchesError("");
+    } catch (error) {
+      setBatchesError(
+        error instanceof Error ? error.message : "Failed to load batches.",
+      );
+    } finally {
+      if (showLoading) {
+        setBatchesLoading(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    loadCrops(true);
+  }, []);
+
+  useEffect(() => {
+    if (isVerified) {
+      loadMyBatches(true);
+    }
+  }, [isVerified]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSuccess(false);
+    setServerError("");
+
+    const newErrors: FormErrors = {};
+    const totalKg = Number(form.totalKg);
+    const pricePerKg = Number(form.pricePerKg);
+    const minOrder = Number(form.minOrder);
+    const deliveryCharge = Number(form.deliveryCharge);
+
+    if (!form.crop.trim()) {
+      newErrors.crop = "Crop name is required.";
+    }
+    if (!form.title.trim()) {
+      newErrors.title = "Title is required.";
+    }
+    if (!form.district) {
+      newErrors.district = "District is required.";
+    }
+    if (!form.harvestDate) {
+      newErrors.harvestDate = "Harvest Date is required.";
+    } else {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      if (form.harvestDate <= today) {
+        newErrors.harvestDate = "Harvest Date must be a future date.";
+      }
+    }
+    if (!(totalKg > 0)) {
+      newErrors.totalKg = "Total Kg must be a positive number.";
+    }
+    if (!(pricePerKg > 0)) {
+      newErrors.pricePerKg = "Price per Kg must be a positive number.";
+    }
+    if (!(minOrder > 0)) {
+      newErrors.minOrder = "Minimum Order must be a positive number.";
+    }
+    if (!(deliveryCharge > 0)) {
+      newErrors.deliveryCharge = "Delivery Charge must be a positive number.";
+    }
+    if (totalKg > 0 && minOrder > 0 && minOrder > totalKg) {
+      newErrors.minOrder = "Minimum Order cannot be more than Total Kg.";
+    }
+
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) {
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      let imageUrl = "";
+
+      if (imageFile) {
+        const uploaded = (await apiFetch("/api/batches/upload", {
+          method: "POST",
+          headers: { "Content-Type": imageFile.type },
+          body: imageFile,
+        })) as { image?: string } | null;
+
+        if (!uploaded?.image) {
+          throw new Error("Image upload failed.");
+        }
+
+        imageUrl = uploaded.image;
+      }
+
+      await apiFetch("/api/batches", {
+        method: "POST",
+        body: JSON.stringify({
+          cropName: form.crop.trim(),
+          title: form.title.trim(),
+          description: form.description.trim(),
+          image: imageUrl || undefined,
+          district: form.district,
+          harvestDate: form.harvestDate,
+          totalKg,
+          pricePerKg,
+          minOrderKg: minOrder,
+          deliveryCharge,
+          operatorName: user?.name ?? "",
+          operatorEmail: user?.email ?? "",
+          farmName: user?.farmName ?? "",
+        }),
+      });
+
+      setSuccess(true);
+      setForm(emptyForm);
+      setImageFile(null);
+      setResetKey((key) => key + 1);
+      await Promise.all([loadCrops(), loadMyBatches()]);
+    } catch (error) {
+      setServerError(
+        error instanceof Error ? error.message : "Failed to save batch.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div>
+      <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">
+        Add a Harvest Batch
+      </h1>
+
+      {!isVerified && (
+        <div
+          role="status"
+          className="mt-6 rounded-xl border border-yellow-300 bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800"
+        >
+          Your account is waiting for admin verification. You can create
+          batches after you are verified.
+        </div>
+      )}
+
+      {success && (
+        <div
+          role="status"
+          className="mt-6 rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-sm font-medium text-green-800"
+        >
+          Batch created successfully.
+        </div>
+      )}
+
+      {serverError && (
+        <div
+          role="alert"
+          className="mt-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+        >
+          {serverError}
+        </div>
+      )}
+
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        className="mt-6 rounded-2xl border border-navy/10 bg-white p-6 shadow-xl shadow-navy/5 sm:p-8"
+      >
+        <fieldset
+          disabled={!isVerified}
+          className="space-y-6 disabled:opacity-60"
+        >
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="crop"
+                className="block text-sm font-semibold text-navy"
+              >
+                Crop Name
+              </label>
+              <input
+                id="crop"
+                type="text"
+                placeholder="e.g. Himsagar Mango"
+                value={form.crop}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, crop: event.target.value }))
+                }
+                className={inputClass}
+              />
+              {errors.crop && <p className={errorClass}>{errors.crop}</p>}
+            </div>
+
+            <div>
+              <label
+                htmlFor="title"
+                className="block text-sm font-semibold text-navy"
+              >
+                Title
+              </label>
+              <input
+                id="title"
+                type="text"
+                placeholder="e.g. Rajshahi Fazli Mango"
+                value={form.title}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, title: event.target.value }))
+                }
+                className={inputClass}
+              />
+              {errors.title && <p className={errorClass}>{errors.title}</p>}
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="description"
+                className="block text-sm font-semibold text-navy"
+              >
+                Description
+              </label>
+              <textarea
+                id="description"
+                rows={4}
+                placeholder="Describe your harvest, quality and picking details"
+                value={form.description}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    description: event.target.value,
+                  }))
+                }
+                className={inputClass}
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="image"
+                className="block text-sm font-semibold text-navy"
+              >
+                Image
+              </label>
+              <input
+                key={resetKey}
+                id="image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+
+                  if (!file) {
+                    setImageFile(null);
+                    setErrors((prev) => ({ ...prev, image: undefined }));
+                    return;
+                  }
+
+                  if (!allowedImageTypes.includes(file.type)) {
+                    setImageFile(null);
+                    setErrors((prev) => ({
+                      ...prev,
+                      image: "Image must be a JPEG, PNG, WebP or GIF file.",
+                    }));
+                    return;
+                  }
+
+                  if (file.size > MAX_IMAGE_BYTES) {
+                    setImageFile(null);
+                    setErrors((prev) => ({
+                      ...prev,
+                      image: "Image must be 8 MB or smaller.",
+                    }));
+                    return;
+                  }
+
+                  setImageFile(file);
+                  setErrors((prev) => ({ ...prev, image: undefined }));
+                }}
+                className="mt-2 block w-full cursor-pointer rounded-xl border border-navy/20 bg-ghost text-sm text-navy/70 file:mr-4 file:border-0 file:bg-pear file:px-4 file:py-3 file:text-sm file:font-semibold file:text-navy focus:outline-none focus:ring-2 focus:ring-pear disabled:cursor-not-allowed"
+              />
+              {errors.image && <p className={errorClass}>{errors.image}</p>}
+              <p className="mt-1.5 text-xs text-navy/50">
+                Optional. JPEG, PNG, WebP or GIF up to 8 MB.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="district"
+                className="block text-sm font-semibold text-navy"
+              >
+                District
+              </label>
+              <select
+                id="district"
+                value={form.district}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, district: event.target.value }))
+                }
+                className={inputClass}
+              >
+                <option value="">Select district</option>
+                {districts.map((district) => (
+                  <option key={district} value={district}>
+                    {district}
+                  </option>
+                ))}
+              </select>
+              {errors.district && (
+                <p className={errorClass}>{errors.district}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="harvestDate"
+                className="block text-sm font-semibold text-navy"
+              >
+                Harvest Date
+              </label>
+              <input
+                id="harvestDate"
+                type="date"
+                value={form.harvestDate}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    harvestDate: event.target.value,
+                  }))
+                }
+                className={inputClass}
+              />
+              {errors.harvestDate && (
+                <p className={errorClass}>{errors.harvestDate}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="totalKg"
+                className="block text-sm font-semibold text-navy"
+              >
+                Total Kg
+              </label>
+              <input
+                id="totalKg"
+                type="number"
+                min="0"
+                placeholder="e.g. 300"
+                value={form.totalKg}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, totalKg: event.target.value }))
+                }
+                className={inputClass}
+              />
+              {errors.totalKg && (
+                <p className={errorClass}>{errors.totalKg}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="pricePerKg"
+                className="block text-sm font-semibold text-navy"
+              >
+                Price per Kg
+              </label>
+              <input
+                id="pricePerKg"
+                type="number"
+                min="0"
+                placeholder="e.g. 110"
+                value={form.pricePerKg}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    pricePerKg: event.target.value,
+                  }))
+                }
+                className={inputClass}
+              />
+              {errors.pricePerKg && (
+                <p className={errorClass}>{errors.pricePerKg}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="minOrder"
+                className="block text-sm font-semibold text-navy"
+              >
+                Minimum Order (kg)
+              </label>
+              <input
+                id="minOrder"
+                type="number"
+                min="1"
+                placeholder="e.g. 5"
+                value={form.minOrder}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, minOrder: event.target.value }))
+                }
+                className={inputClass}
+              />
+              {errors.minOrder && (
+                <p className={errorClass}>{errors.minOrder}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="deliveryCharge"
+                className="block text-sm font-semibold text-navy"
+              >
+                Delivery Charge
+              </label>
+              <input
+                id="deliveryCharge"
+                type="number"
+                min="0"
+                placeholder="e.g. 60"
+                value={form.deliveryCharge}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    deliveryCharge: event.target.value,
+                  }))
+                }
+                className={inputClass}
+              />
+              {errors.deliveryCharge && (
+                <p className={errorClass}>{errors.deliveryCharge}</p>
+              )}
+            </div>
+
+            <p className="text-xs font-semibold uppercase tracking-wider text-navy/50 sm:col-span-2">
+              Operator Details
+            </p>
+
+            <div>
+              <label
+                htmlFor="operatorName"
+                className="block text-sm font-semibold text-navy"
+              >
+                Operator Name
+              </label>
+              <input
+                id="operatorName"
+                type="text"
+                value={user?.name ?? ""}
+                readOnly
+                className={readOnlyClass}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="operatorEmail"
+                className="block text-sm font-semibold text-navy"
+              >
+                Operator Email
+              </label>
+              <input
+                id="operatorEmail"
+                type="email"
+                value={user?.email ?? ""}
+                readOnly
+                className={readOnlyClass}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="farmName"
+                className="block text-sm font-semibold text-navy"
+              >
+                Farm Name
+              </label>
+              <input
+                id="farmName"
+                type="text"
+                value={user?.farmName ?? ""}
+                readOnly
+                className={readOnlyClass}
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={!isVerified || submitting}
+            className="w-full rounded-full bg-navy px-6 py-3 text-sm font-semibold text-ghost transition-colors hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          >
+            Save Batch
+          </button>
+        </fieldset>
+      </form>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-navy/10 bg-white p-6 shadow-xl shadow-navy/5 sm:p-8">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-navy">
+                Crops
+              </h2>
+              <p className="mt-1 text-sm text-navy/60">
+                Crops available for harvest batches.
+              </p>
+            </div>
+            <span className="rounded-full bg-pear/40 px-3 py-1 text-xs font-semibold text-navy">
+              {crops.length}
+            </span>
+          </div>
+
+          {cropsLoading ? (
+            <p className="mt-4 text-sm text-navy/60">Loading...</p>
+          ) : cropsError ? (
+            <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+              {cropsError}
+            </p>
+          ) : crops.length === 0 ? (
+            <p className="mt-4 text-sm text-navy/60">No crops yet</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-navy/10">
+              {crops.map((crop) => (
+                <li
+                  key={crop._id}
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
+                >
+                  <span className="font-semibold text-navy">{crop.name}</span>
+                  <span className="shrink-0 rounded-full bg-pear/40 px-2.5 py-0.5 text-xs font-semibold text-navy">
+                    {crop.category}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-navy/10 bg-white p-6 shadow-xl shadow-navy/5 sm:p-8">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-navy">
+                My Batches
+              </h2>
+              <p className="mt-1 text-sm text-navy/60">
+                Your harvest batches saved in the database.
+              </p>
+            </div>
+            <span className="rounded-full bg-pear/40 px-3 py-1 text-xs font-semibold text-navy">
+              {myBatches.length}
+            </span>
+          </div>
+
+          {!isVerified ? (
+            <p className="mt-4 text-sm text-navy/60">
+              Your batches will appear here after verification.
+            </p>
+          ) : batchesLoading ? (
+            <p className="mt-4 text-sm text-navy/60">Loading...</p>
+          ) : batchesError ? (
+            <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+              {batchesError}
+            </p>
+          ) : myBatches.length === 0 ? (
+            <p className="mt-4 text-sm text-navy/60">No batches yet</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-navy/10">
+              {myBatches.map((batch) => (
+                <li
+                  key={batch._id}
+                  className="flex items-start justify-between gap-3 py-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-navy">{batch.title}</p>
+                    <p className="mt-0.5 text-xs text-navy/60">
+                      {batch.cropName}
+                    </p>
+                    <p className="mt-1 text-xs text-navy/70">
+                      {batch.totalKg - batch.availableKg} / {batch.totalKg} kg
+                      &middot; BDT {batch.pricePerKg.toLocaleString()}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusClass[batch.status] ?? "bg-slate-100 text-slate-700"}`}
+                  >
+                    {statusLabel[batch.status] ?? batch.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <Link
+            href="/dashboard/operator/my-batches"
+            className="mt-4 inline-flex text-sm font-semibold text-navy underline decoration-pear decoration-2 underline-offset-4 transition-colors hover:text-navy/80"
+          >
+            View My Batches
+          </Link>
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -1,11 +1,13 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { jwt } from "better-auth/plugins";
 import { MongoClient } from "mongodb";
 
 const client = new MongoClient(process.env.MONGODB_URI as string);
 const db = client.db("KrishiHaatDB");
 
 export const auth = betterAuth({
+  plugins: [jwt()],
   database: mongodbAdapter(db),
   emailAndPassword: {
     enabled: true,

@@ -8,6 +8,7 @@ import {
   CreditCard,
   LayoutDashboard,
   Package,
+  PackagePlus,
   User,
   X,
 } from "lucide-react";
@@ -16,6 +17,17 @@ const userLinks = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { label: "My Orders", href: "/dashboard/user/orders", icon: Package },
   { label: "Payment History", href: "/dashboard/user/payments", icon: CreditCard },
+  { label: "My Profile", href: "/dashboard/profile", icon: User },
+];
+
+const operatorLinks = [
+  { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
+  {
+    label: "Add Batch",
+    href: "/dashboard/operator/add-batch",
+    icon: PackagePlus,
+  },
+  { label: "My Batches", href: "/dashboard/operator/my-batches", icon: Package },
   { label: "My Profile", href: "/dashboard/profile", icon: User },
 ];
 
@@ -37,12 +49,14 @@ export default function Sidebar({
   const pathname = usePathname();
 
   const links =
-    role === "user"
-      ? userLinks
-      : userLinks.filter(
-          (link) =>
-            link.href === "/dashboard" || link.href === "/dashboard/profile",
-        );
+    role === "operator"
+      ? operatorLinks
+      : role === "user"
+        ? userLinks
+        : userLinks.filter(
+            (link) =>
+              link.href === "/dashboard" || link.href === "/dashboard/profile",
+          );
 
   return (
     <aside
