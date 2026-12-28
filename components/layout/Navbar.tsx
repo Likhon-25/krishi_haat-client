@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient, useSession } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -60,10 +61,15 @@ export default function Navbar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  if (pathname.startsWith("/dashboard")) {
+    return null;
+  }
+
   async function handleSignOut() {
     await authClient.signOut();
     setUserMenuOpen(false);
     setMenuOpen(false);
+    toast.success("Logged out.");
     router.push("/");
   }
 

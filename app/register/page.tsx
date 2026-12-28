@@ -4,6 +4,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signUp } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 const districts = [
   "Bagerhat",
@@ -172,11 +173,14 @@ function RegisterForm() {
     });
 
     if (error) {
-      setAuthError(error.message || "Something went wrong. Please try again.");
+      const message = error.message || "Something went wrong. Please try again.";
+      setAuthError(message);
+      toast.error(message);
       return;
     }
 
     setSuccess(true);
+    toast.success("Account created successfully.");
     router.push(searchParams.get("callbackUrl") || "/dashboard");
   }
 

@@ -4,6 +4,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 export default function LoginPage() {
   return (
@@ -22,7 +23,10 @@ function LoginForm() {
     {},
   );
   const [authError, setAuthError] = useState("");
-  const [googleNotice, setGoogleNotice] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,19 +48,51 @@ function LoginForm() {
     }
 
     setAuthError("");
-    setGoogleNotice(false);
+    setSubmitting(true);
 
-    const { error } = await signIn.email({
-      email: email.trim(),
-      password,
-    });
+    try {
+      const { error } = await signIn.email({
+        email: email.trim(),
+        password,
+      });
 
-    if (error) {
-      setAuthError(error.message || "Something went wrong. Please try again.");
-      return;
+      if (error) {
+        const message = error.message || "Invalid email or password.";
+        setAuthError(message);
+        toast.error(message);
+        return;
+      }
+
+      toast.success("Logged in successfully.");
+      router.push(callbackUrl);
+    } finally {
+      setSubmitting(false);
     }
+  }
 
-    router.push(searchParams.get("callbackUrl") || "/dashboard");
+  async function handleGoogleLogin() {
+    setAuthError("");
+    setGoogleLoading(true);
+
+    try {
+      const { error } = await signIn.social({
+        provider: "google",
+        callbackURL: callbackUrl,
+      });
+
+      if (error) {
+        const message =
+          error.message || "Google login failed. Please try again.";
+        setAuthError(message);
+        toast.error(message);
+        setGoogleLoading(false);
+      }
+    } catch {
+      const message = "Google login failed. Please try again.";
+      setAuthError(message);
+      toast.error(message);
+      setGoogleLoading(false);
+    }
   }
 
   return (
@@ -132,9 +168,10 @@ function LoginForm() {
 
           <button
             type="submit"
-            className="w-full rounded-full bg-navy px-6 py-3 text-sm font-semibold text-ghost transition-colors hover:bg-navy/90"
+            disabled={submitting || googleLoading}
+            className="w-full rounded-full bg-navy px-6 py-3 text-sm font-semibold text-ghost transition-colors hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Log In
+            {submitting ? "Logging in..." : "Log In"}
           </button>
 
           <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wider text-navy/40">
@@ -145,11 +182,9 @@ function LoginForm() {
 
           <button
             type="button"
-            onClick={() => {
-              setGoogleNotice(true);
-              setAuthError("");
-            }}
-            className="flex w-full items-center justify-center gap-3 rounded-full border border-navy/20 bg-white px-6 py-3 text-sm font-semibold text-navy transition-colors hover:bg-ghost"
+            onClick={() => void handleGoogleLogin()}
+            disabled={submitting || googleLoading}
+            className="flex w-full items-center justify-center gap-3 rounded-full border border-navy/20 bg-white px-6 py-3 text-sm font-semibold text-navy transition-colors hover:bg-ghost disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span
               aria-hidden="true"
@@ -157,17 +192,8 @@ function LoginForm() {
             >
               G
             </span>
-            Continue with Google
+            {googleLoading ? "Connecting to Google..." : "Continue with Google"}
           </button>
-
-          {googleNotice && (
-            <p
-              role="status"
-              className="rounded-xl border border-pear bg-pear/25 px-4 py-2.5 text-center text-sm font-medium text-navy"
-            >
-              Google login coming soon
-            </p>
-          )}
 
           <p className="text-center text-sm text-navy/65">
             New here?{" "}

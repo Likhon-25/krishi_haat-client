@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2, Sparkles } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
+import { toast } from "@/lib/toast";
 
 const districts = [
   "Bagerhat",
@@ -373,14 +374,16 @@ export default function AddBatchPage() {
       });
 
       setSuccess(true);
+      toast.success("Batch created successfully.");
       setForm(emptyForm);
       setImageFile(null);
       setResetKey((key) => key + 1);
       await Promise.all([loadCrops(), loadMyBatches()]);
     } catch (error) {
-      setServerError(
-        error instanceof Error ? error.message : "Failed to save batch.",
-      );
+      const msg =
+        error instanceof Error ? error.message : "Failed to save batch.";
+      setServerError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }

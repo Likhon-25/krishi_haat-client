@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { toast } from "@/lib/toast";
 
 type VerifiedOrder = {
   _id: string;
@@ -57,18 +58,25 @@ function PaymentSuccessContent() {
             order: data?.order ?? null,
             error: data?.order ? "" : "Could not confirm your order details.",
           });
+          if (data?.order) {
+            toast.success("Payment confirmed!");
+          } else {
+            toast.error("Could not confirm your order details.");
+          }
         }
       })
       .catch((err: unknown) => {
         if (active) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : "Failed to verify your payment.";
           setState({
             key: requestKey,
             order: null,
-            error:
-              err instanceof Error
-                ? err.message
-                : "Failed to verify your payment.",
+            error: msg,
           });
+          toast.error(msg);
         }
       });
 

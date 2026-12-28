@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 const districts = [
   "Bagerhat",
@@ -247,9 +248,10 @@ export default function ProfilePage() {
       );
 
       if (updateError) {
-        setError(
-          updateError.message || "Something went wrong. Please try again.",
-        );
+        const msg =
+          updateError.message || "Something went wrong. Please try again.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
 
@@ -257,12 +259,14 @@ export default function ProfilePage() {
       setImagePreview("");
       await refetch();
       setMessage("Profile updated successfully.");
+      toast.success("Profile updated successfully.");
     } catch (err) {
-      setError(
+      const msg =
         err instanceof Error
           ? err.message
-          : "Something went wrong. Please try again.",
-      );
+          : "Something went wrong. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

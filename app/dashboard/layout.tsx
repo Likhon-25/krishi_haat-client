@@ -44,7 +44,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   if (isPending) {
     return (
-      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-ghost">
+      <div className="flex min-h-screen items-center justify-center bg-ghost">
         <p className="text-sm text-navy/60">Loading dashboard...</p>
       </div>
     );
@@ -55,12 +55,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] bg-ghost">
+    <div className="flex min-h-screen bg-ghost">
       {mobileOpen && (
         <div
           aria-hidden="true"
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-x-0 bottom-0 top-16 z-30 bg-navy/50 lg:hidden"
+          className="fixed inset-0 z-30 bg-navy/50 lg:hidden"
         />
       )}
 

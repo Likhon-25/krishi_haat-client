@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Loader2, Lock, Minus, Plus, Sprout, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { toast } from "@/lib/toast";
 import {
   BANGLADESH_DISTRICTS,
   formatPricePerKg,
@@ -173,11 +174,12 @@ export default function PreOrderModal({
 
       window.location.href = checkout.url;
     } catch (error) {
-      setSubmitError(
+      const msg =
         error instanceof Error
           ? error.message
-          : "Something went wrong. Please try again.",
-      );
+          : "Something went wrong. Please try again.";
+      setSubmitError(msg);
+      toast.error(msg);
       setSubmitting(false);
     }
   }

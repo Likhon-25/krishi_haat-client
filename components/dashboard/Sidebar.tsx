@@ -72,7 +72,7 @@ export default function Sidebar({
 
   return (
     <aside
-      className={`fixed left-0 top-16 z-40 flex h-[calc(100vh-4rem)] w-64 shrink-0 flex-col bg-navy text-ghost shadow-2xl shadow-black/30 transition-all duration-200 lg:sticky lg:top-16 lg:z-auto lg:translate-x-0 lg:shadow-none ${
+      className={`fixed left-0 top-0 z-40 flex h-screen w-64 shrink-0 flex-col bg-navy text-ghost shadow-2xl shadow-black/30 transition-all duration-200 lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 lg:shadow-none ${
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       } ${collapsed ? "lg:w-20" : "lg:w-64"}`}
     >

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Pencil, Plus, Sprout, Trash2, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { CROP_CATEGORIES } from "@/lib/batches";
+import { toast } from "@/lib/toast";
 
 type CropItem = {
   _id: string;
@@ -143,6 +144,7 @@ export default function AdminCropsPage() {
           }),
         });
         setNotice("Crop updated successfully.");
+        toast.success("Crop updated successfully.");
       } else {
         await apiFetch("/api/crops", {
           method: "POST",
@@ -156,14 +158,15 @@ export default function AdminCropsPage() {
           }),
         });
         setNotice("Crop added successfully.");
+        toast.success("Crop added successfully.");
       }
 
       setModalOpen(false);
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Failed to save crop.",
-      );
+      const msg = err instanceof Error ? err.message : "Failed to save crop.";
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -178,16 +181,17 @@ export default function AdminCropsPage() {
         method: "PATCH",
         body: JSON.stringify({ isActive: !crop.isActive }),
       });
-      setNotice(
-        !crop.isActive
-          ? `${crop.name} activated.`
-          : `${crop.name} deactivated.`,
-      );
+      const msg = !crop.isActive
+        ? `${crop.name} activated.`
+        : `${crop.name} deactivated.`;
+      setNotice(msg);
+      toast.success(msg);
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Failed to update crop status.",
-      );
+      const msg =
+        err instanceof Error ? err.message : "Failed to update crop status.";
+      setActionError(msg);
+      toast.error(msg);
     }
   }
 
@@ -205,11 +209,13 @@ export default function AdminCropsPage() {
       });
       setDeleteTarget(null);
       setNotice("Crop deleted successfully.");
+      toast.success("Crop deleted successfully.");
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setDeleteError(
-        err instanceof Error ? err.message : "Failed to delete crop.",
-      );
+      const msg =
+        err instanceof Error ? err.message : "Failed to delete crop.";
+      setDeleteError(msg);
+      toast.error(msg);
     } finally {
       setDeleteSubmitting(false);
     }

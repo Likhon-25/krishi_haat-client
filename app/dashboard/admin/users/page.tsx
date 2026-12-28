@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { toast } from "@/lib/toast";
 
 type UserItem = {
   _id: string;
@@ -106,18 +107,19 @@ export default function AdminUsersPage() {
         method: "PATCH",
         body: JSON.stringify({ isVerified: nextVerified }),
       });
-      setNotice(
-        nextVerified
-          ? `${user.name} verified successfully.`
-          : `${user.name} marked as unverified.`,
-      );
+      const msg = nextVerified
+        ? `${user.name} verified successfully.`
+        : `${user.name} marked as unverified.`;
+      setNotice(msg);
+      toast.success(msg);
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setActionError(
+      const msg =
         err instanceof Error
           ? err.message
-          : "Failed to update verification status.",
-      );
+          : "Failed to update verification status.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setUpdatingId("");
     }

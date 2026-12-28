@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { toast } from "@/lib/toast";
 
 const districts = [
   "Bagerhat",
@@ -288,11 +289,13 @@ export default function MyBatchesPage() {
 
       setEditBatch(null);
       setSuccessMessage("Batch updated successfully.");
+      toast.success("Batch updated successfully.");
       await refreshBatches();
     } catch (err) {
-      setEditError(
-        err instanceof Error ? err.message : "Failed to update batch.",
-      );
+      const msg =
+        err instanceof Error ? err.message : "Failed to update batch.";
+      setEditError(msg);
+      toast.error(msg);
     } finally {
       setEditSubmitting(false);
     }
@@ -329,26 +332,29 @@ export default function MyBatchesPage() {
           method: "DELETE",
         });
         setSuccessMessage("Batch deleted successfully.");
+        toast.success("Batch deleted successfully.");
       } else {
         await apiFetch(`/api/batches/${confirm.batch._id}/status`, {
           method: "PATCH",
           body: JSON.stringify({ status: confirm.status }),
         });
-        setSuccessMessage(
+        const msg =
           confirm.status === "dispatched"
             ? "Batch marked as dispatched."
             : confirm.status === "delivered"
               ? "Batch marked as delivered."
-              : "Batch cancelled.",
-        );
+              : "Batch cancelled.";
+        setSuccessMessage(msg);
+        toast.success(msg);
       }
 
       setConfirm(null);
       await refreshBatches();
     } catch (err) {
-      setConfirmError(
-        err instanceof Error ? err.message : "Action failed. Please try again.",
-      );
+      const msg =
+        err instanceof Error ? err.message : "Action failed. Please try again.";
+      setConfirmError(msg);
+      toast.error(msg);
     } finally {
       setConfirmSubmitting(false);
     }
