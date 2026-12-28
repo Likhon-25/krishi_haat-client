@@ -464,8 +464,13 @@ export default function MyBatchesPage() {
                       <td className="px-5 py-4 font-semibold text-navy">
                         {batch.title}
                       </td>
-                      <td className="px-5 py-4 text-navy/70">
-                        {batch.cropName}
+                      <td className="px-5 py-4">
+                        <Link
+                          href={`/crops/${batch.cropId}`}
+                          className="text-navy hover:text-navy/80 transition-colors"
+                        >
+                          {batch.cropName}
+                        </Link>
                       </td>
                       <td className="px-5 py-4 text-navy/70">
                         {new Date(batch.harvestDate).toLocaleDateString(

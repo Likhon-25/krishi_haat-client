@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { authClient, useSession } from "@/lib/auth-client";
 
 const navLinks = [
@@ -19,7 +19,6 @@ type SessionUser = {
 };
 
 export default function Navbar() {
-  const pathname = usePathname();
   const router = useRouter();
   const { data: session } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -80,17 +79,11 @@ export default function Navbar() {
 
         <div className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => {
-            const isActive = pathname === link.href;
-
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                  isActive
-                    ? "bg-pear text-navy"
-                    : "text-navy hover:bg-pear/40"
-                }`}
+                className="rounded-full px-4 py-2 text-sm font-semibold transition-colors text-navy hover:bg-pear/40"
               >
                 {link.label}
               </Link>
@@ -199,18 +192,12 @@ export default function Navbar() {
         <div className="border-t border-navy/10 bg-ghost px-4 py-4 md:hidden">
           <div className="flex flex-col gap-1">
             {navLinks.map((link) => {
-              const isActive = pathname === link.href;
-
               return (
                 <Link
                   key={link.href}
                   href={link.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`rounded-full px-4 py-2.5 text-sm font-semibold transition-colors ${
-                    isActive
-                      ? "bg-pear text-navy"
-                      : "text-navy hover:bg-pear/40"
-                  }`}
+                  className="rounded-full px-4 py-2.5 text-sm font-semibold transition-colors text-navy hover:bg-pear/40"
                 >
                   {link.label}
                 </Link>
