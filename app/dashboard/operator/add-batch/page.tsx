@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { Loader2, Sparkles } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
 
@@ -171,6 +172,67 @@ export default function AddBatchPage() {
   const [myBatches, setMyBatches] = useState<BatchSummary[]>([]);
   const [batchesLoading, setBatchesLoading] = useState(false);
   const [batchesError, setBatchesError] = useState("");
+  const [aiDescLoading, setAiDescLoading] = useState(false);
+  const [aiPriceLoading, setAiPriceLoading] = useState(false);
+  const [aiPriceHint, setAiPriceHint] = useState("");
+  const [aiError, setAiError] = useState("");
+
+  async function handleAiDescription() {
+    if (!form.crop.trim()) {
+      setAiError("Enter Crop Type first to generate a description.");
+      return;
+    }
+    setAiError("");
+    setAiDescLoading(true);
+    try {
+      const data = (await apiFetch("/api/ai/operator-helper", {
+        method: "POST",
+        body: JSON.stringify({
+          mode: "description",
+          cropName: form.crop.trim(),
+          district: form.district || undefined,
+          harvestDate: form.harvestDate || undefined,
+          pricePerKg: Number(form.pricePerKg) || undefined,
+          farmName: user?.farmName || undefined,
+        }),
+      })) as { text?: string };
+      if (data?.text) {
+        setForm((prev) => ({ ...prev, description: data.text ?? "" }));
+      }
+    } catch (err) {
+      setAiError(
+        err instanceof Error ? err.message : "AI description failed.",
+      );
+    } finally {
+      setAiDescLoading(false);
+    }
+  }
+
+  async function handleAiPriceSuggestion() {
+    if (!form.crop.trim()) {
+      setAiError("Enter Crop Type first to get a price suggestion.");
+      return;
+    }
+    setAiError("");
+    setAiPriceLoading(true);
+    try {
+      const data = (await apiFetch("/api/ai/operator-helper", {
+        method: "POST",
+        body: JSON.stringify({
+          mode: "price",
+          cropName: form.crop.trim(),
+          district: form.district || undefined,
+        }),
+      })) as { text?: string };
+      setAiPriceHint(data?.text ?? "");
+    } catch (err) {
+      setAiError(
+        err instanceof Error ? err.message : "AI price suggestion failed.",
+      );
+    } finally {
+      setAiPriceLoading(false);
+    }
+  }
 
   async function loadCrops(showLoading = false) {
     if (showLoading) {
@@ -234,7 +296,7 @@ export default function AddBatchPage() {
     const deliveryCharge = Number(form.deliveryCharge);
 
     if (!form.crop.trim()) {
-      newErrors.crop = "Crop name is required.";
+      newErrors.crop = "Crop type is required.";
     }
     if (!form.title.trim()) {
       newErrors.title = "Title is required.";
@@ -373,28 +435,18 @@ export default function AddBatchPage() {
                 htmlFor="crop"
                 className="block text-sm font-semibold text-navy"
               >
-                Crop
+                Crop Type
               </label>
-              <select
+              <input
                 id="crop"
+                type="text"
+                placeholder="e.g. Himsagar Mango"
                 value={form.crop}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, crop: event.target.value }))
                 }
-                disabled={!isVerified || cropsLoading}
                 className={inputClass}
-              >
-                <option value="">
-                  {cropsLoading ? "Loading crops..." : "Select an active crop"}
-                </option>
-                {crops
-                  .filter((crop) => crop.isActive !== false)
-                  .map((crop) => (
-                    <option key={crop._id} value={crop.name}>
-                      {crop.name} ({crop.category})
-                    </option>
-                  ))}
-              </select>
+              />
               {errors.crop && <p className={errorClass}>{errors.crop}</p>}
             </div>
 
@@ -419,12 +471,30 @@ export default function AddBatchPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label
-                htmlFor="description"
-                className="block text-sm font-semibold text-navy"
-              >
-                Description
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="description"
+                  className="block text-sm font-semibold text-navy"
+                >
+                  Description
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleAiDescription()}
+                  disabled={!isVerified || aiDescLoading}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-pear px-3.5 py-1 text-xs font-semibold text-navy transition-colors hover:bg-pear/85 disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  {aiDescLoading ? (
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {aiDescLoading ? "Writing..." : "Write with AI"}
+                </button>
+              </div>
               <textarea
                 id="description"
                 rows={4}
@@ -438,6 +508,7 @@ export default function AddBatchPage() {
                 }
                 className={inputClass}
               />
+              {aiError && <p className={errorClass}>{aiError}</p>}
             </div>
 
             <div className="sm:col-span-2">
@@ -565,12 +636,30 @@ export default function AddBatchPage() {
             </div>
 
             <div>
-              <label
-                htmlFor="pricePerKg"
-                className="block text-sm font-semibold text-navy"
-              >
-                Price per Kg
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="pricePerKg"
+                  className="block text-sm font-semibold text-navy"
+                >
+                  Price per Kg
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleAiPriceSuggestion()}
+                  disabled={!isVerified || aiPriceLoading}
+                  className="inline-flex items-center gap-1 rounded-full border border-navy/20 bg-ghost px-3 py-1 text-xs font-semibold text-navy transition-colors hover:bg-pear/40 disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  {aiPriceLoading ? (
+                    <Loader2
+                      className="h-3 w-3 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {aiPriceLoading ? "Checking..." : "AI Price Tip"}
+                </button>
+              </div>
               <input
                 id="pricePerKg"
                 type="number"
@@ -587,6 +676,11 @@ export default function AddBatchPage() {
               />
               {errors.pricePerKg && (
                 <p className={errorClass}>{errors.pricePerKg}</p>
+              )}
+              {aiPriceHint && (
+                <p className="mt-2 rounded-xl border border-pear bg-pear/20 px-3 py-2 text-xs text-navy">
+                  {aiPriceHint}
+                </p>
               )}
             </div>
 

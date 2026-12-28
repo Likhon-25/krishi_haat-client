@@ -5,8 +5,10 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Calendar,
+  Loader2,
   MapPin,
   ShoppingBag,
+  Sparkles,
   Sprout,
   Store,
   Truck,
@@ -80,6 +82,33 @@ export default function BatchDetailsClient({ id }: BatchDetailsClientProps) {
     error: string;
   }>({ id: "", batch: null, error: "" });
   const [modalOpen, setModalOpen] = useState(false);
+  const [aiTips, setAiTips] = useState("");
+  const [aiTipsLoading, setAiTipsLoading] = useState(false);
+  const [aiTipsError, setAiTipsError] = useState("");
+
+  async function handleLoadAiTips() {
+    if (!batch || aiTipsLoading) return;
+    setAiTipsLoading(true);
+    setAiTipsError("");
+    try {
+      const data = (await apiFetch("/api/ai/storage-tips", {
+        method: "POST",
+        auth: false,
+        body: JSON.stringify({
+          batchId: batch._id,
+          cropName: batch.cropName,
+          category: batch.category,
+        }),
+      })) as { tips?: string };
+      setAiTips(data?.tips ?? "");
+    } catch (err) {
+      setAiTipsError(
+        err instanceof Error ? err.message : "Could not load AI tips.",
+      );
+    } finally {
+      setAiTipsLoading(false);
+    }
+  }
 
   const loading = state.id !== id;
   const batch = loading ? null : state.batch;
@@ -340,6 +369,58 @@ export default function BatchDetailsClient({ id }: BatchDetailsClientProps) {
             ? batch.description
             : "Freshly harvested produce directly from the farmer group. Pre-order now to reserve your quantity before harvest day."}
         </p>
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-navy/10 bg-white p-6 shadow-sm sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-pear text-navy">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-navy">
+                Storage Tips &amp; Recipes
+              </h2>
+              <p className="text-xs text-navy/60">
+                AI-powered care and kitchen ideas for {batch.cropName}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleLoadAiTips()}
+            disabled={aiTipsLoading}
+            className="inline-flex items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-ghost transition-colors hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {aiTipsLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Generating...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4 text-pear" aria-hidden="true" />
+                {aiTips ? "Refresh Tips" : "Get AI Tips & Recipes"}
+              </>
+            )}
+          </button>
+        </div>
+
+        {aiTipsError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+          >
+            {aiTipsError}
+          </div>
+        )}
+
+        {aiTips && (
+          <div className="mt-4 rounded-2xl border border-navy/10 bg-ghost p-5 text-sm leading-relaxed whitespace-pre-line text-navy/85">
+            {aiTips}
+          </div>
+        )}
       </section>
 
       {modalOpen && user && (
