@@ -1054,6 +1054,7 @@ type Order = {
 type BatchInfo = {
   title?: string;
   totalKg?: number;
+  availableKg?: number;
 };
 
 export function BatchOrders({ id }: { id: string }) {
@@ -1118,13 +1119,18 @@ export function BatchOrders({ id }: { id: string }) {
   }, [id]);
 
   const title = batch?.title ?? orders[0]?.batchTitle ?? "Batch Orders";
-  const totalKgSold = orders.reduce(
-    (sum, order) => sum + order.quantityKg,
-    0,
-  );
+  const paidOrders = orders.filter((order) => order.paymentStatus === "paid");
+  const totalKgSold =
+    batch?.totalKg != null && batch?.availableKg != null
+      ? Math.max(batch.totalKg - batch.availableKg, 0)
+      : paidOrders.reduce((sum, order) => sum + order.quantityKg, 0);
   const kgLeft =
-    batch?.totalKg != null ? Math.max(batch.totalKg - totalKgSold, 0) : 0;
-  const revenue = orders.reduce((sum, order) => sum + order.totalAmount, 0);
+    batch?.availableKg != null
+      ? Math.max(batch.availableKg, 0)
+      : batch?.totalKg != null
+        ? Math.max(batch.totalKg - totalKgSold, 0)
+        : 0;
+  const revenue = paidOrders.reduce((sum, order) => sum + order.totalAmount, 0);
 
   const summary = [
     { label: "Total Orders", value: orders.length.toLocaleString() },

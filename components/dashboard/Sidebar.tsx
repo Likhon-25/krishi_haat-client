@@ -9,7 +9,9 @@ import {
   LayoutDashboard,
   Package,
   PackagePlus,
+  Sprout,
   User,
+  Users,
   X,
 } from "lucide-react";
 
@@ -31,6 +33,19 @@ const operatorLinks = [
   { label: "My Profile", href: "/dashboard/profile", icon: User },
 ];
 
+const adminLinks = [
+  { label: "Overview", href: "/dashboard/admin", icon: LayoutDashboard },
+  { label: "Manage Crops", href: "/dashboard/admin/crops", icon: Sprout },
+  { label: "Manage Users", href: "/dashboard/admin/users", icon: Users },
+  { label: "All Batches", href: "/dashboard/admin/batches", icon: Package },
+  {
+    label: "Transactions",
+    href: "/dashboard/admin/transactions",
+    icon: CreditCard,
+  },
+  { label: "My Profile", href: "/dashboard/profile", icon: User },
+];
+
 type SidebarProps = {
   role: string;
   collapsed: boolean;
@@ -49,14 +64,11 @@ export default function Sidebar({
   const pathname = usePathname();
 
   const links =
-    role === "operator"
-      ? operatorLinks
-      : role === "user"
-        ? userLinks
-        : userLinks.filter(
-            (link) =>
-              link.href === "/dashboard" || link.href === "/dashboard/profile",
-          );
+    role === "admin"
+      ? adminLinks
+      : role === "operator"
+        ? operatorLinks
+        : userLinks;
 
   return (
     <aside

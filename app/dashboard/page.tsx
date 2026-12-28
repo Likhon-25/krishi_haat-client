@@ -15,6 +15,7 @@ import { apiFetch } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
 import { formatHarvestDate } from "@/lib/batches";
 import OperatorOverviewPage from "@/app/dashboard/operator/page";
+import AdminOverviewPage from "@/app/dashboard/admin/page";
 
 type SessionUser = {
   name?: string;
@@ -78,6 +79,10 @@ export default function DashboardOverviewPage() {
 
   if (!user) {
     return null;
+  }
+
+  if (user.role === "admin") {
+    return <AdminOverviewPage />;
   }
 
   if (user.role === "operator") {

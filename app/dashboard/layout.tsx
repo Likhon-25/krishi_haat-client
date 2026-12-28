@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import Sidebar from "@/components/dashboard/Sidebar";
 import TopBar from "@/components/dashboard/TopBar";
@@ -14,17 +14,33 @@ type SessionUser = {
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: session, isPending } = useSession();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const user = session?.user as SessionUser | undefined;
+  const role = user?.role ?? "user";
 
   useEffect(() => {
     if (!isPending && !session) {
       router.replace("/login");
+      return;
     }
-  }, [isPending, session, router]);
+
+    if (!isPending && user) {
+      if (pathname.startsWith("/dashboard/admin") && role !== "admin") {
+        router.replace("/dashboard");
+      } else if (
+        pathname.startsWith("/dashboard/operator") &&
+        role !== "operator"
+      ) {
+        router.replace("/dashboard");
+      } else if (pathname.startsWith("/dashboard/user") && role !== "user") {
+        router.replace("/dashboard");
+      }
+    }
+  }, [isPending, pathname, role, router, session, user]);
 
   if (isPending) {
     return (
@@ -37,8 +53,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   if (!user) {
     return null;
   }
-
-  const role = user.role ?? "user";
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] bg-ghost">

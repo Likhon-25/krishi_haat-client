@@ -107,6 +107,7 @@ type CropItem = {
   _id: string;
   name: string;
   category: string;
+  isActive?: boolean;
 };
 
 type BatchSummary = {
@@ -372,18 +373,28 @@ export default function AddBatchPage() {
                 htmlFor="crop"
                 className="block text-sm font-semibold text-navy"
               >
-                Crop Name
+                Crop
               </label>
-              <input
+              <select
                 id="crop"
-                type="text"
-                placeholder="e.g. Himsagar Mango"
                 value={form.crop}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, crop: event.target.value }))
                 }
+                disabled={!isVerified || cropsLoading}
                 className={inputClass}
-              />
+              >
+                <option value="">
+                  {cropsLoading ? "Loading crops..." : "Select an active crop"}
+                </option>
+                {crops
+                  .filter((crop) => crop.isActive !== false)
+                  .map((crop) => (
+                    <option key={crop._id} value={crop.name}>
+                      {crop.name} ({crop.category})
+                    </option>
+                  ))}
+              </select>
               {errors.crop && <p className={errorClass}>{errors.crop}</p>}
             </div>
 
