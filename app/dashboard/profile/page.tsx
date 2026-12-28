@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth-client";
 
 const districts = [
@@ -84,6 +85,14 @@ type ProfileUser = {
   farmName?: string;
 };
 
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const allowedImageTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+];
+
 export default function ProfilePage() {
   const router = useRouter();
   const { data: session, isPending, refetch } = useSession();
@@ -92,10 +101,26 @@ export default function ProfilePage() {
   const [district, setDistrict] = useState("");
   const [address, setAddress] = useState("");
   const [farmName, setFarmName] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [imageError, setImageError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const user = session?.user as ProfileUser | undefined;
+  const [syncedUser, setSyncedUser] = useState<ProfileUser | undefined>(
+    undefined,
+  );
+
+  if (user && syncedUser !== user) {
+    setSyncedUser(user);
+    setName(user.name ?? "");
+    setPhone(user.phone ?? "");
+    setDistrict(user.district ?? "");
+    setAddress(user.address ?? "");
+    setFarmName(user.farmName ?? "");
+  }
 
   useEffect(() => {
     if (!isPending && !session) {
@@ -104,14 +129,12 @@ export default function ProfilePage() {
   }, [isPending, session, router]);
 
   useEffect(() => {
-    if (!user) return;
-
-    setName(user.name ?? "");
-    setPhone(user.phone ?? "");
-    setDistrict(user.district ?? "");
-    setAddress(user.address ?? "");
-    setFarmName(user.farmName ?? "");
-  }, [user]);
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   if (isPending) {
     return (
@@ -145,6 +168,36 @@ export default function ProfilePage() {
     .join("")
     .toUpperCase();
 
+  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    setImageError("");
+    setMessage("");
+    setError("");
+
+    if (!file) {
+      setImageFile(null);
+      setImagePreview("");
+      return;
+    }
+
+    if (!allowedImageTypes.includes(file.type)) {
+      setImageFile(null);
+      setImagePreview("");
+      setImageError("Image must be a JPEG, PNG, WebP or GIF file.");
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageFile(null);
+      setImagePreview("");
+      setImageError("Image must be 8 MB or smaller.");
+      return;
+    }
+
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
@@ -168,24 +221,51 @@ export default function ProfilePage() {
       updates.farmName = farmName.trim();
     }
 
-    if (Object.keys(updates).length === 0) {
+    if (Object.keys(updates).length === 0 && !imageFile) {
       setMessage("No changes to save.");
       return;
     }
 
-    const { error: updateError } = await authClient.updateUser(
-      updates as Parameters<typeof authClient.updateUser>[0],
-    );
+    setSaving(true);
+    try {
+      if (imageFile) {
+        const uploaded = (await apiFetch("/api/users/upload", {
+          method: "POST",
+          headers: { "Content-Type": imageFile.type },
+          body: imageFile,
+        })) as { image?: string } | null;
 
-    if (updateError) {
-      setError(
-        updateError.message || "Something went wrong. Please try again.",
+        if (!uploaded?.image) {
+          throw new Error("Photo upload failed. Please try again.");
+        }
+
+        updates.image = uploaded.image;
+      }
+
+      const { error: updateError } = await authClient.updateUser(
+        updates as Parameters<typeof authClient.updateUser>[0],
       );
-      return;
-    }
 
-    await refetch();
-    setMessage("Profile updated successfully.");
+      if (updateError) {
+        setError(
+          updateError.message || "Something went wrong. Please try again.",
+        );
+        return;
+      }
+
+      setImageFile(null);
+      setImagePreview("");
+      await refetch();
+      setMessage("Profile updated successfully.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   const inputClass =
@@ -200,11 +280,11 @@ export default function ProfilePage() {
 
         <div className="mt-8 rounded-3xl border border-navy/10 bg-white p-6 shadow-xl shadow-navy/5 sm:p-8">
           <div className="flex items-center gap-4">
-            {user.image ? (
+            {imagePreview || user.image ? (
               <img
-                src={user.image}
+                src={imagePreview || (user.image as string)}
                 alt={displayName}
-                className="h-16 w-16 shrink-0 rounded-full object-cover"
+                className="h-16 w-16 shrink-0 rounded-full border border-navy/15 object-cover"
               />
             ) : (
               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-pear text-xl font-bold text-navy">
@@ -227,6 +307,31 @@ export default function ProfilePage() {
 
           <form noValidate onSubmit={handleSubmit} className="mt-8 space-y-6">
             <div className="grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="profile-photo"
+                  className="block text-sm font-semibold text-navy"
+                >
+                  Profile Photo
+                </label>
+                <input
+                  id="profile-photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleImageChange}
+                  disabled={saving}
+                  className="mt-2 block w-full cursor-pointer rounded-xl border border-navy/15 bg-ghost text-sm text-navy/70 file:mr-4 file:border-0 file:bg-pear file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-navy focus:outline-none focus:ring-2 focus:ring-pear disabled:cursor-not-allowed disabled:opacity-60"
+                />
+                {imageError && (
+                  <p className="mt-1.5 text-xs font-medium text-red-600">
+                    {imageError}
+                  </p>
+                )}
+                <p className="mt-1.5 text-xs text-navy/50">
+                  JPEG, PNG, WebP or GIF up to 8 MB. Click Save Changes to apply.
+                </p>
+              </div>
+
               <div>
                 <label
                   htmlFor="name"
@@ -342,9 +447,10 @@ export default function ProfilePage() {
 
             <button
               type="submit"
-              className="w-full rounded-full bg-navy px-6 py-3 text-sm font-semibold text-ghost transition-colors hover:bg-navy/90"
+              disabled={saving}
+              className="w-full rounded-full bg-navy px-6 py-3 text-sm font-semibold text-ghost transition-colors hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Save Changes
+              {saving ? "Saving..." : "Save Changes"}
             </button>
 
             {error && (
