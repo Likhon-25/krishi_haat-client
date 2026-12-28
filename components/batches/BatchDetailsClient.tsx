@@ -82,6 +82,7 @@ export default function BatchDetailsClient({ id }: BatchDetailsClientProps) {
     error: string;
   }>({ id: "", batch: null, error: "" });
   const [modalOpen, setModalOpen] = useState(false);
+  const [nowMs] = useState(() => Date.now());
   const [aiTips, setAiTips] = useState("");
   const [aiTipsLoading, setAiTipsLoading] = useState(false);
   const [aiTipsError, setAiTipsError] = useState("");
@@ -166,7 +167,10 @@ export default function BatchDetailsClient({ id }: BatchDetailsClientProps) {
   }
 
   const isSoldOut = batch.availableKg <= 0;
-  const isOpen = batch.status === "open" && !isSoldOut;
+  const harvestTime = new Date(batch.harvestDate).getTime();
+  const isHarvestPassed =
+    Number.isFinite(harvestTime) && harvestTime <= nowMs;
+  const isOpen = batch.status === "open" && !isSoldOut && !isHarvestPassed;
   const deliveryCharge = batch.deliveryCharge ?? 0;
   const totalKg = Math.max(batch.totalKg || 0, batch.availableKg || 0, 1);
   const availablePercent = Math.min(
@@ -324,6 +328,19 @@ export default function BatchDetailsClient({ id }: BatchDetailsClientProps) {
                 >
                   Sold Out
                 </button>
+              ) : isHarvestPassed ? (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full cursor-not-allowed rounded-full bg-navy/10 px-6 py-3.5 text-sm font-semibold text-navy/45"
+                  >
+                    Pre-order Now
+                  </button>
+                  <p className="text-center text-xs font-medium text-red-600">
+                    Harvest date has passed. Pre-orders are closed.
+                  </p>
+                </div>
               ) : !isOpen ? (
                 <div className="rounded-2xl border border-navy/10 bg-navy/5 px-4 py-3 text-center text-sm font-medium text-navy/70">
                   This harvest batch is no longer open for pre-order.
