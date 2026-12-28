@@ -14,6 +14,9 @@ export default function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
+            <p className="text-lg font-medium text-ghost/80 sm:text-xl">
+              সরাসরি কৃষকের মাঠ থেকে আপনার ঘরে
+            </p>
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-ghost sm:text-5xl lg:text-6xl">
               Pre-order This Season&apos;s Harvest,{" "}
               <span className="text-pear">Straight From the Farmer</span>
