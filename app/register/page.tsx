@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signUp } from "@/lib/auth-client";
 
 const districts = [
   "Bagerhat",
@@ -81,6 +83,16 @@ type Errors = {
 };
 
 export default function RegisterPage() {
+  return (
+    <Suspense fallback={null}>
+      <RegisterForm />
+    </Suspense>
+  );
+}
+
+function RegisterForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -91,9 +103,10 @@ export default function RegisterPage() {
     farmName: "",
   });
   const [errors, setErrors] = useState<Errors>({});
+  const [authError, setAuthError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const nextErrors: Errors = {};
@@ -139,7 +152,32 @@ export default function RegisterPage() {
       return;
     }
 
+    setAuthError("");
+
+    const extraFields = {
+      phone: form.phone.trim(),
+      district: form.district,
+      address: "",
+      role: form.accountType,
+      ...(form.accountType === "operator"
+        ? { farmName: form.farmName.trim() }
+        : {}),
+    };
+
+    const { error } = await signUp.email({
+      name: form.fullName.trim(),
+      email: form.email.trim(),
+      password: form.password,
+      ...extraFields,
+    });
+
+    if (error) {
+      setAuthError(error.message || "Something went wrong. Please try again.");
+      return;
+    }
+
     setSuccess(true);
+    router.push(searchParams.get("callbackUrl") || "/dashboard");
   }
 
   return (
@@ -158,7 +196,7 @@ export default function RegisterPage() {
               role="status"
               className="rounded-xl border border-pear bg-pear/25 px-4 py-3 text-sm font-medium text-navy"
             >
-              Account details are valid. Saving will be connected soon.
+              Account created
             </div>
           )}
 
@@ -401,6 +439,12 @@ export default function RegisterPage() {
           >
             Create Account
           </button>
+
+          {authError && (
+            <p role="alert" className="text-sm text-red-600">
+              {authError}
+            </p>
+          )}
 
           <p className="text-center text-sm text-navy/65">
             Already have an account?{" "}

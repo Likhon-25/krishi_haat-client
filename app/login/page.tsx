@@ -1,18 +1,30 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signIn } from "@/lib/auth-client";
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<{ email?: string; password?: string }>(
     {},
   );
-  const [success, setSuccess] = useState(false);
+  const [authError, setAuthError] = useState("");
   const [googleNotice, setGoogleNotice] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const nextErrors: { email?: string; password?: string } = {};
@@ -28,12 +40,23 @@ export default function LoginPage() {
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      setSuccess(false);
       return;
     }
 
-    setSuccess(true);
+    setAuthError("");
     setGoogleNotice(false);
+
+    const { error } = await signIn.email({
+      email: email.trim(),
+      password,
+    });
+
+    if (error) {
+      setAuthError(error.message || "Something went wrong. Please try again.");
+      return;
+    }
+
+    router.push(searchParams.get("callbackUrl") || "/dashboard");
   }
 
   return (
@@ -47,13 +70,10 @@ export default function LoginPage() {
         </p>
 
         <form noValidate onSubmit={handleSubmit} className="mt-8 space-y-5">
-          {success && (
-            <div
-              role="status"
-              className="rounded-xl border border-pear bg-pear/25 px-4 py-3 text-sm font-medium text-navy"
-            >
-              Login submitted. Authentication will be connected soon.
-            </div>
+          {authError && (
+            <p role="alert" className="text-sm text-red-600">
+              {authError}
+            </p>
           )}
 
           <div>
@@ -127,7 +147,7 @@ export default function LoginPage() {
             type="button"
             onClick={() => {
               setGoogleNotice(true);
-              setSuccess(false);
+              setAuthError("");
             }}
             className="flex w-full items-center justify-center gap-3 rounded-full border border-navy/20 bg-white px-6 py-3 text-sm font-semibold text-navy transition-colors hover:bg-ghost"
           >
