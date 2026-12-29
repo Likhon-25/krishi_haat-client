@@ -15,8 +15,8 @@ KrishiHaat is a farm-to-home harvest pre-order platform for Bangladesh. It conne
 
 | Field | Value |
 | --- | --- |
-| Email | `YOUR_ADMIN_EMAIL` |
-| Password | `YOUR_ADMIN_PASSWORD` |
+| Email | `likhonmondol327@gmail.com` |
+| Password | `Likhon$100` |
 
 ## Key Features
 
