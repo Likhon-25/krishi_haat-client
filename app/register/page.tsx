@@ -3,6 +3,7 @@
 import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { signUp } from "@/lib/auth-client";
 import { toast } from "@/lib/toast";
 
@@ -104,6 +105,7 @@ function RegisterForm() {
     farmName: "",
   });
   const [errors, setErrors] = useState<Errors>({});
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
   const [success, setSuccess] = useState(false);
 
@@ -270,23 +272,38 @@ function RegisterForm() {
               >
                 Password
               </label>
-              <input
-                id="password"
-                type="password"
-                value={form.password}
-                onChange={(event) =>
-                  setForm({ ...form, password: event.target.value })
-                }
-                placeholder="Create a password"
-                autoComplete="new-password"
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password ? "password-error" : "password-hint"
-                }
-                className={`mt-2 w-full rounded-xl border bg-ghost px-4 py-3 text-sm text-navy outline-none transition placeholder:text-navy/40 focus:border-navy focus:ring-2 focus:ring-pear/60 ${
-                  errors.password ? "border-red-500" : "border-navy/15"
-                }`}
-              />
+              <div className="relative mt-2">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={form.password}
+                  onChange={(event) =>
+                    setForm({ ...form, password: event.target.value })
+                  }
+                  placeholder="Create a password"
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={
+                    errors.password ? "password-error" : "password-hint"
+                  }
+                  className={`w-full rounded-xl border bg-ghost py-3 pr-11 pl-4 text-sm text-navy outline-none transition placeholder:text-navy/40 focus:border-navy focus:ring-2 focus:ring-pear/60 ${
+                    errors.password ? "border-red-500" : "border-navy/15"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-lg p-1 text-navy/55 transition-colors hover:text-navy"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
               {errors.password ? (
                 <p id="password-error" className="mt-1.5 text-sm text-red-600">
                   {errors.password}

@@ -11,7 +11,7 @@ import { MongoClient } from "mongodb";
 // API, which talks to MongoDB directly and does not pass through these hooks.
 const PROTECTED_USER_FIELDS = ["role", "isVerified"] as const;
 
-const client = new MongoClient(process.env.MONGODB_URI as string);
+const client = new MongoClient(process.env.MONGODB_URI!);
 const db = client.db("KrishiHaatDB");
 
 export const auth = betterAuth({
