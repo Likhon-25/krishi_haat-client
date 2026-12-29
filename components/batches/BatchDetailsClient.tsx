@@ -88,13 +88,12 @@ export default function BatchDetailsClient({ id }: BatchDetailsClientProps) {
   const [aiTipsError, setAiTipsError] = useState("");
 
   async function handleLoadAiTips() {
-    if (!batch || aiTipsLoading) return;
+    if (!batch || aiTipsLoading || !canUseAiTips) return;
     setAiTipsLoading(true);
     setAiTipsError("");
     try {
       const data = (await apiFetch("/api/ai/storage-tips", {
         method: "POST",
-        auth: false,
         body: JSON.stringify({
           batchId: batch._id,
           cropName: batch.cropName,
@@ -178,6 +177,7 @@ export default function BatchDetailsClient({ id }: BatchDetailsClientProps) {
     Math.max(0, Math.round((batch.availableKg / totalKg) * 100)),
   );
   const isBuyer = !user?.role || user.role === "user";
+  const canUseAiTips = user?.role === "user";
 
   return (
     <div>
@@ -404,24 +404,43 @@ export default function BatchDetailsClient({ id }: BatchDetailsClientProps) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleLoadAiTips()}
-            disabled={aiTipsLoading}
-            className="inline-flex items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-ghost transition-colors hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {aiTipsLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Generating...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4 text-pear" aria-hidden="true" />
-                {aiTips ? "Refresh Tips" : "Get AI Tips & Recipes"}
-              </>
-            )}
-          </button>
+          {sessionPending ? (
+            <div
+              aria-hidden="true"
+              className="h-10 w-44 animate-pulse rounded-full bg-navy/10"
+            />
+          ) : canUseAiTips ? (
+            <button
+              type="button"
+              onClick={() => void handleLoadAiTips()}
+              disabled={aiTipsLoading}
+              className="inline-flex items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-ghost transition-colors hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {aiTipsLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4 text-pear" aria-hidden="true" />
+                  {aiTips ? "Refresh Tips" : "Get AI Tips & Recipes"}
+                </>
+              )}
+            </button>
+          ) : user ? (
+            <p className="rounded-full border border-navy/10 bg-ghost px-4 py-2 text-xs font-medium text-navy/65">
+              AI tips &amp; recipes are available for buyer accounts only.
+            </p>
+          ) : (
+            <Link
+              href={`/login?callbackUrl=/batches/${batch._id}`}
+              className="inline-flex items-center gap-2 rounded-full bg-pear px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-pear/85"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Log in as a buyer for AI Tips
+            </Link>
+          )}
         </div>
 
         {aiTipsError && (

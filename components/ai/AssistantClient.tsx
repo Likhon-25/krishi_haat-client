@@ -6,11 +6,13 @@ import {
   ArrowRight,
   Bot,
   Loader2,
+  Lock,
   Send,
   Sparkles,
   User as UserIcon,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useSession } from "@/lib/auth-client";
 import { formatHarvestDate } from "@/lib/batches";
 
 type RecommendedBatch = {
@@ -38,6 +40,10 @@ const starterPrompts = [
 ];
 
 export default function AssistantClient() {
+  const { data: session, isPending: sessionPending } = useSession();
+  const user = session?.user as { role?: string } | undefined;
+  const canUseAssistant = user?.role === "user";
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "welcome",
@@ -52,7 +58,7 @@ export default function AssistantClient() {
 
   async function sendQuestion(question: string) {
     const trimmed = question.trim();
-    if (!trimmed || loading) {
+    if (!trimmed || loading || !canUseAssistant) {
       return;
     }
 
@@ -71,7 +77,6 @@ export default function AssistantClient() {
     try {
       const data = (await apiFetch("/api/ai/assistant", {
         method: "POST",
-        auth: false,
         body: JSON.stringify({ message: trimmed }),
       })) as { reply?: string; recommendations?: RecommendedBatch[] };
 
@@ -128,7 +133,7 @@ export default function AssistantClient() {
               <button
                 key={prompt}
                 type="button"
-                disabled={loading}
+                disabled={loading || sessionPending || !canUseAssistant}
                 onClick={() => void sendQuestion(prompt)}
                 className="rounded-2xl border border-navy/15 bg-ghost px-4 py-3 text-left text-sm font-medium text-navy transition-colors hover:border-navy hover:bg-pear/25 disabled:cursor-not-allowed disabled:opacity-55"
               >
@@ -238,31 +243,79 @@ export default function AssistantClient() {
             </div>
           )}
 
-          <form
-            onSubmit={handleSubmit}
-            className="flex items-center gap-2 border-t border-navy/10 bg-ghost p-4"
-          >
-            <label htmlFor="assistant-input" className="sr-only">
-              Ask Harvest Assistant
-            </label>
-            <input
-              id="assistant-input"
-              type="text"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask about mangoes, rice, prices, or districts..."
-              disabled={loading}
-              className="flex-1 rounded-full border border-navy/20 bg-white px-4 py-2.5 text-sm text-navy outline-none transition placeholder:text-navy/45 focus:border-navy focus:ring-2 focus:ring-pear disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              className="inline-flex items-center gap-2 rounded-full bg-pear px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-pear/85 disabled:cursor-not-allowed disabled:opacity-55"
+          {sessionPending ? (
+            <div className="flex items-center gap-2 border-t border-navy/10 bg-ghost p-4">
+              <div className="h-10 flex-1 animate-pulse rounded-full bg-navy/10" />
+              <div className="h-10 w-24 animate-pulse rounded-full bg-navy/10" />
+            </div>
+          ) : canUseAssistant ? (
+            <form
+              onSubmit={handleSubmit}
+              className="flex items-center gap-2 border-t border-navy/10 bg-ghost p-4"
             >
-              <Send className="h-4 w-4" aria-hidden="true" />
-              Send
-            </button>
-          </form>
+              <label htmlFor="assistant-input" className="sr-only">
+                Ask Harvest Assistant
+              </label>
+              <input
+                id="assistant-input"
+                type="text"
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                placeholder="Ask about mangoes, rice, prices, or districts..."
+                disabled={loading}
+                className="flex-1 rounded-full border border-navy/20 bg-white px-4 py-2.5 text-sm text-navy outline-none transition placeholder:text-navy/45 focus:border-navy focus:ring-2 focus:ring-pear disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                className="inline-flex items-center gap-2 rounded-full bg-pear px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-pear/85 disabled:cursor-not-allowed disabled:opacity-55"
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+                Send
+              </button>
+            </form>
+          ) : user ? (
+            <div className="flex flex-col gap-3 border-t border-navy/10 bg-ghost p-4 text-sm text-navy/70 sm:flex-row sm:items-center sm:justify-between">
+              <span className="flex items-center gap-2.5">
+                <Lock className="h-4 w-4 shrink-0 text-navy/60" aria-hidden="true" />
+                <span>
+                  The Harvest Assistant is available for buyer accounts only.
+                  You are signed in as{" "}
+                  <span className="font-semibold text-navy">
+                    {user.role ?? "user"}
+                  </span>
+                  .
+                </span>
+              </span>
+              <Link
+                href="/dashboard"
+                className="inline-flex shrink-0 items-center justify-center rounded-full border border-navy/20 bg-white px-4 py-2 text-sm font-semibold text-navy transition-colors hover:border-navy hover:bg-pear/25"
+              >
+                Go to Dashboard
+              </Link>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3 border-t border-navy/10 bg-ghost p-4 sm:flex-row sm:items-center sm:justify-between">
+              <span className="flex items-center gap-2.5 text-sm text-navy/70">
+                <Lock className="h-4 w-4 shrink-0 text-navy/60" aria-hidden="true" />
+                <span>Log in as a buyer to ask the Harvest Assistant.</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <Link
+                  href="/login?callbackUrl=/assistant"
+                  className="inline-flex items-center justify-center rounded-full bg-pear px-5 py-2 text-sm font-semibold text-navy transition-colors hover:bg-pear/85"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/register?callbackUrl=/assistant"
+                  className="inline-flex items-center justify-center rounded-full border border-navy/20 bg-white px-5 py-2 text-sm font-semibold text-navy transition-colors hover:border-navy hover:bg-pear/25"
+                >
+                  Register
+                </Link>
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>
