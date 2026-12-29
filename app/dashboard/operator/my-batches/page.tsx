@@ -253,7 +253,7 @@ export default function MyBatchesPage() {
     const soldKg = editBatch.totalKg - editBatch.availableKg;
 
     if (!editForm.cropId) {
-      newErrors.cropId = "Please select a crop.";
+      newErrors.cropId = "Please select a crop category.";
     }
     if (!editForm.title.trim()) {
       newErrors.title = "Title is required.";
@@ -747,7 +747,7 @@ export default function MyBatchesPage() {
                     htmlFor="edit-cropId"
                     className="block text-sm font-semibold text-navy"
                   >
-                    Crop
+                    Crop Category
                   </label>
                   <select
                     id="edit-cropId"
@@ -759,7 +759,7 @@ export default function MyBatchesPage() {
                     }
                     className={inputClass}
                   >
-                    <option value="">Select a crop</option>
+                    <option value="">Select a category</option>
                     {editBatch.cropId &&
                       !activeCrops.some(
                         (crop) => crop._id === editBatch.cropId,
@@ -784,7 +784,7 @@ export default function MyBatchesPage() {
                     htmlFor="edit-title"
                     className="block text-sm font-semibold text-navy"
                   >
-                    Title
+                    Title (Product Name)
                   </label>
                   <input
                     id="edit-title"

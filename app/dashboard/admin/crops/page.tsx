@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Pencil, Plus, Sprout, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Sprout, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { CROP_CATEGORIES } from "@/lib/batches";
 import { toast } from "@/lib/toast";
@@ -17,7 +17,6 @@ type CropItem = {
 };
 
 type CropFormState = {
-  name: string;
   category: string;
   season: string;
   image: string;
@@ -26,8 +25,7 @@ type CropFormState = {
 };
 
 const emptyForm: CropFormState = {
-  name: "",
-  category: CROP_CATEGORIES[0],
+  category: "",
   season: "",
   image: "",
   description: "",
@@ -56,13 +54,18 @@ export default function AdminCropsPage() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const [deleteTarget, setDeleteTarget] = useState<CropItem | null>(null);
-  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
-
   const loading = state.key !== requestKey;
   const crops = state.crops;
   const error = loading ? "" : state.error;
+
+  // Categories that do not have an entry yet. All 12 are seeded, so normally
+  // there is nothing to add — child crops (Potato, Mango, etc.) are not allowed.
+  const availableCategories = CROP_CATEGORIES.filter(
+    (category) =>
+      !crops.some(
+        (crop) => crop.category === category || crop.name === category,
+      ),
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,7 +100,7 @@ export default function AdminCropsPage() {
 
   function openAddModal() {
     setEditingCrop(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, category: availableCategories[0] ?? "" });
     setFormError("");
     setNotice("");
     setActionError("");
@@ -107,7 +110,6 @@ export default function AdminCropsPage() {
   function openEditModal(crop: CropItem) {
     setEditingCrop(crop);
     setForm({
-      name: crop.name,
       category: crop.category,
       season: crop.season ?? "",
       image: crop.image ?? "",
@@ -124,32 +126,31 @@ export default function AdminCropsPage() {
     event.preventDefault();
     setFormError("");
 
-    if (!form.name.trim()) {
-      setFormError("Crop name is required.");
+    if (!editingCrop && !form.category) {
+      setFormError("Select a category to add.");
       return;
     }
 
     setSubmitting(true);
     try {
       if (editingCrop) {
+        // Name and category are fixed; only descriptive fields can change.
         await apiFetch(`/api/crops/${editingCrop._id}`, {
           method: "PATCH",
           body: JSON.stringify({
-            name: form.name.trim(),
-            category: form.category,
             season: form.season.trim(),
             image: form.image.trim(),
             description: form.description.trim(),
             isActive: form.isActive,
           }),
         });
-        setNotice("Crop updated successfully.");
-        toast.success("Crop updated successfully.");
+        setNotice("Category updated successfully.");
+        toast.success("Category updated successfully.");
       } else {
         await apiFetch("/api/crops", {
           method: "POST",
           body: JSON.stringify({
-            name: form.name.trim(),
+            name: form.category,
             category: form.category,
             season: form.season.trim(),
             image: form.image.trim(),
@@ -157,8 +158,8 @@ export default function AdminCropsPage() {
             isActive: form.isActive,
           }),
         });
-        setNotice("Crop added successfully.");
-        toast.success("Crop added successfully.");
+        setNotice("Category added successfully.");
+        toast.success("Category added successfully.");
       }
 
       setModalOpen(false);
@@ -195,51 +196,28 @@ export default function AdminCropsPage() {
     }
   }
 
-  async function handleDeleteConfirm() {
-    if (!deleteTarget) return;
-
-    setDeleteSubmitting(true);
-    setDeleteError("");
-    setNotice("");
-    setActionError("");
-
-    try {
-      await apiFetch(`/api/crops/${deleteTarget._id}`, {
-        method: "DELETE",
-      });
-      setDeleteTarget(null);
-      setNotice("Crop deleted successfully.");
-      toast.success("Crop deleted successfully.");
-      setReloadKey((key) => key + 1);
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to delete crop.";
-      setDeleteError(msg);
-      toast.error(msg);
-    } finally {
-      setDeleteSubmitting(false);
-    }
-  }
-
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">
-            Manage Crops
+            Manage Crop Categories
           </h1>
           <p className="mt-1 text-sm text-navy/65">
-            Create, edit, activate, or deactivate master crop records.
+            Categories are fixed — no child crops can be added under a
+            category. Edit details or activate / deactivate a category.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="inline-flex items-center gap-2 rounded-full bg-pear px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-pear/85"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add Crop
-        </button>
+        {availableCategories.length > 0 && (
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex items-center gap-2 rounded-full bg-pear px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-pear/85"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Category
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -262,7 +240,7 @@ export default function AdminCropsPage() {
 
       {loading ? (
         <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-6 text-sm text-navy/60">
-          Loading crops...
+          Loading categories...
         </div>
       ) : error ? (
         <div
@@ -273,17 +251,16 @@ export default function AdminCropsPage() {
         </div>
       ) : crops.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-navy/10 bg-white px-6 py-12 text-center text-sm text-navy/60">
-          No crops found. Click &quot;Add Crop&quot; to create the first one.
+          No categories found.
         </div>
       ) : (
         <>
           <div className="mt-6 hidden rounded-2xl border border-navy/10 bg-white lg:block">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="bg-ghost text-xs font-semibold uppercase tracking-wider text-navy/50">
                   <tr>
                     <th className="px-5 py-4">Image</th>
-                    <th className="px-5 py-4">Name</th>
                     <th className="px-5 py-4">Category</th>
                     <th className="px-5 py-4">Season</th>
                     <th className="px-5 py-4">Status</th>
@@ -313,11 +290,6 @@ export default function AdminCropsPage() {
                       </td>
                       <td className="px-5 py-4 font-semibold text-navy">
                         {crop.name}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="inline-flex rounded-full bg-navy/5 px-2.5 py-0.5 text-xs font-semibold text-navy">
-                          {crop.category}
-                        </span>
                       </td>
                       <td className="px-5 py-4 text-navy/70">
                         {crop.season || "—"}
@@ -349,17 +321,6 @@ export default function AdminCropsPage() {
                             className="rounded-full border border-navy/20 px-3 py-1.5 text-xs font-semibold text-navy transition-colors hover:bg-navy/5"
                           >
                             {crop.isActive ? "Deactivate" : "Activate"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteError("");
-                              setDeleteTarget(crop);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Delete
                           </button>
                         </div>
                       </td>
@@ -396,8 +357,7 @@ export default function AdminCropsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-navy">{crop.name}</p>
                     <p className="text-xs text-navy/60">
-                      {crop.category}
-                      {crop.season ? ` · ${crop.season}` : ""}
+                      {crop.season || "No season set"}
                     </p>
                   </div>
                   <span
@@ -426,16 +386,6 @@ export default function AdminCropsPage() {
                   >
                     {crop.isActive ? "Deactivate" : "Activate"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeleteError("");
-                      setDeleteTarget(crop);
-                    }}
-                    className="rounded-full border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600"
-                  >
-                    Delete
-                  </button>
                 </div>
               </div>
             ))}
@@ -456,7 +406,7 @@ export default function AdminCropsPage() {
                 id="crop-modal-title"
                 className="text-xl font-bold tracking-tight text-navy"
               >
-                {editingCrop ? "Edit Crop" : "Add Crop"}
+                {editingCrop ? "Edit Category" : "Add Category"}
               </h2>
               <button
                 type="button"
@@ -479,26 +429,17 @@ export default function AdminCropsPage() {
             )}
 
             <form onSubmit={handleFormSubmit} className="mt-5 space-y-4">
-              <div>
-                <label
-                  htmlFor="crop-name"
-                  className="block text-sm font-semibold text-navy"
-                >
-                  Crop Name *
-                </label>
-                <input
-                  id="crop-name"
-                  type="text"
-                  value={form.name}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, name: event.target.value }))
-                  }
-                  placeholder="e.g. Himsagar Mango"
-                  className={inputClass}
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
+              {editingCrop ? (
+                <div>
+                  <p className="text-sm font-semibold text-navy">Category</p>
+                  <p className="mt-1.5 rounded-xl border border-navy/15 bg-ghost px-3.5 py-2.5 text-sm font-semibold text-navy">
+                    {editingCrop.name}
+                  </p>
+                  <p className="mt-1.5 text-xs text-navy/60">
+                    Category names cannot be changed.
+                  </p>
+                </div>
+              ) : (
                 <div>
                   <label
                     htmlFor="crop-category"
@@ -517,35 +458,39 @@ export default function AdminCropsPage() {
                     }
                     className={inputClass}
                   >
-                    {CROP_CATEGORIES.map((category) => (
+                    {availableCategories.map((category) => (
                       <option key={category} value={category}>
                         {category}
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1.5 text-xs text-navy/60">
+                    Only the fixed categories can be added; child crops are not
+                    allowed.
+                  </p>
                 </div>
+              )}
 
-                <div>
-                  <label
-                    htmlFor="crop-season"
-                    className="block text-sm font-semibold text-navy"
-                  >
-                    Season
-                  </label>
-                  <input
-                    id="crop-season"
-                    type="text"
-                    value={form.season}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        season: event.target.value,
-                      }))
-                    }
-                    placeholder="e.g. May to July"
-                    className={inputClass}
-                  />
-                </div>
+              <div>
+                <label
+                  htmlFor="crop-season"
+                  className="block text-sm font-semibold text-navy"
+                >
+                  Season
+                </label>
+                <input
+                  id="crop-season"
+                  type="text"
+                  value={form.season}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      season: event.target.value,
+                    }))
+                  }
+                  placeholder="e.g. May to July"
+                  className={inputClass}
+                />
               </div>
 
               <div>
@@ -584,7 +529,7 @@ export default function AdminCropsPage() {
                       description: event.target.value,
                     }))
                   }
-                  placeholder="Short description about this crop"
+                  placeholder="Short description about this category"
                   className={inputClass}
                 />
               </div>
@@ -622,57 +567,10 @@ export default function AdminCropsPage() {
                     ? "Saving..."
                     : editingCrop
                       ? "Save Changes"
-                      : "Create Crop"}
+                      : "Create Category"}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4 backdrop-blur-xs">
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="w-full max-w-md rounded-2xl border border-navy/10 bg-white p-6 shadow-xl"
-          >
-            <h2 className="text-lg font-bold text-navy">Delete Crop</h2>
-            <p className="mt-2 text-sm text-navy/70">
-              Are you sure you want to delete{" "}
-              <span className="font-semibold text-navy">
-                {deleteTarget.name}
-              </span>
-              ? Crops used by any batch cannot be deleted.
-            </p>
-
-            {deleteError && (
-              <div
-                role="alert"
-                className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
-              >
-                {deleteError}
-              </div>
-            )}
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                disabled={deleteSubmitting}
-                className="rounded-full border border-navy/20 px-5 py-2 text-sm font-semibold text-navy hover:bg-navy/5"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteConfirm}
-                disabled={deleteSubmitting}
-                className="rounded-full bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {deleteSubmitting ? "Deleting..." : "Delete"}
-              </button>
-            </div>
           </div>
         </div>
       )}

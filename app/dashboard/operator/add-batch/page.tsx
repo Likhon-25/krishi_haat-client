@@ -181,9 +181,12 @@ export default function AddBatchPage() {
   const activeCrops = crops.filter((crop) => crop.isActive !== false);
   const selectedCrop = activeCrops.find((crop) => crop._id === form.cropId);
 
+  // The AI helper works best with the product name; fall back to the category.
+  const productNameForAi = form.title.trim() || selectedCrop?.name || "";
+
   async function handleAiDescription() {
     if (!selectedCrop) {
-      setAiError("Select a crop first to generate a description.");
+      setAiError("Select a crop category first to generate a description.");
       return;
     }
     setAiError("");
@@ -193,7 +196,7 @@ export default function AddBatchPage() {
         method: "POST",
         body: JSON.stringify({
           mode: "description",
-          cropName: selectedCrop.name,
+          cropName: productNameForAi,
           district: form.district || undefined,
           harvestDate: form.harvestDate || undefined,
           pricePerKg: Number(form.pricePerKg) || undefined,
@@ -214,7 +217,7 @@ export default function AddBatchPage() {
 
   async function handleAiPriceSuggestion() {
     if (!selectedCrop) {
-      setAiError("Select a crop first to get a price suggestion.");
+      setAiError("Select a crop category first to get a price suggestion.");
       return;
     }
     setAiError("");
@@ -224,7 +227,7 @@ export default function AddBatchPage() {
         method: "POST",
         body: JSON.stringify({
           mode: "price",
-          cropName: selectedCrop.name,
+          cropName: productNameForAi,
           district: form.district || undefined,
         }),
       })) as { text?: string };
@@ -300,10 +303,10 @@ export default function AddBatchPage() {
     const deliveryCharge = Number(form.deliveryCharge);
 
     if (!form.cropId || !selectedCrop) {
-      newErrors.cropId = "Please select an active crop.";
+      newErrors.cropId = "Please select an active crop category.";
     }
     if (!form.title.trim()) {
-      newErrors.title = "Title is required.";
+      newErrors.title = "Product name is required.";
     }
     if (!form.district) {
       newErrors.district = "District is required.";
@@ -438,7 +441,7 @@ export default function AddBatchPage() {
                 htmlFor="crop"
                 className="block text-sm font-semibold text-navy"
               >
-                Crop
+                Crop Category
               </label>
               <select
                 id="crop"
@@ -450,7 +453,7 @@ export default function AddBatchPage() {
                 disabled={cropsLoading}
               >
                 <option value="">
-                  {cropsLoading ? "Loading crops..." : "Select a crop"}
+                  {cropsLoading ? "Loading categories..." : "Select a category"}
                 </option>
                 {activeCrops.map((crop) => (
                   <option key={crop._id} value={crop._id}>
@@ -461,14 +464,19 @@ export default function AddBatchPage() {
               {errors.cropId && <p className={errorClass}>{errors.cropId}</p>}
               {cropsError ? (
                 <p className={errorClass}>
-                  Could not load crops. Refresh the page and try again.
+                  Could not load crop categories. Refresh the page and try again.
                 </p>
               ) : !cropsLoading && activeCrops.length === 0 ? (
                 <p className="mt-1.5 text-xs font-medium text-amber-700">
-                  No active crops are available. Please ask an admin to add or
-                  activate crops.
+                  No active crop categories are available. Please ask an admin to
+                  activate a category.
                 </p>
-              ) : null}
+              ) : (
+                <p className="mt-1.5 text-xs text-navy/60">
+                  Choose only the category. Write the product name in the Title
+                  (e.g. Alu, Am, Kathal).
+                </p>
+              )}
             </div>
 
             <div>
@@ -476,12 +484,12 @@ export default function AddBatchPage() {
                 htmlFor="title"
                 className="block text-sm font-semibold text-navy"
               >
-                Title
+                Title (Product Name)
               </label>
               <input
                 id="title"
                 type="text"
-                placeholder="e.g. Rajshahi Fazli Mango"
+                placeholder="e.g. Alu (Potato), Am (Mango), Kathal (Jackfruit)"
                 value={form.title}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, title: event.target.value }))
@@ -822,10 +830,10 @@ export default function AddBatchPage() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold tracking-tight text-navy">
-                Active Crops
+                Crop Categories
               </h2>
               <p className="mt-1 text-sm text-navy/60">
-                Active crops available for harvest batches.
+                Active categories available for harvest batches.
               </p>
             </div>
             <span className="rounded-full bg-pear/40 px-3 py-1 text-xs font-semibold text-navy">
@@ -840,7 +848,9 @@ export default function AddBatchPage() {
               {cropsError}
             </p>
           ) : activeCrops.length === 0 ? (
-            <p className="mt-4 text-sm text-navy/60">No active crops yet</p>
+            <p className="mt-4 text-sm text-navy/60">
+              No active categories yet
+            </p>
           ) : (
             <ul className="mt-4 divide-y divide-navy/10">
               {activeCrops.map((crop) => (

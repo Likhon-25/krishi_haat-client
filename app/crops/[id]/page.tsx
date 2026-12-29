@@ -4,11 +4,10 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams, useParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import Image from "next/image";
 
-import { FolderOpen, Layers, Scale } from "lucide-react";
 
 import BatchCard from "@/components/batches/BatchCard";
 
