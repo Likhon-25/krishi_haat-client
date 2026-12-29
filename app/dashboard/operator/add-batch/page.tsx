@@ -82,7 +82,7 @@ type SessionUser = {
 };
 
 type FormState = {
-  crop: string;
+  cropId: string;
   title: string;
   description: string;
   district: string;
@@ -137,7 +137,7 @@ const statusLabel: Record<string, string> = {
 };
 
 const emptyForm: FormState = {
-  crop: "",
+  cropId: "",
   title: "",
   description: "",
   district: "",
@@ -178,9 +178,12 @@ export default function AddBatchPage() {
   const [aiPriceHint, setAiPriceHint] = useState("");
   const [aiError, setAiError] = useState("");
 
+  const activeCrops = crops.filter((crop) => crop.isActive !== false);
+  const selectedCrop = activeCrops.find((crop) => crop._id === form.cropId);
+
   async function handleAiDescription() {
-    if (!form.crop.trim()) {
-      setAiError("Enter Crop Type first to generate a description.");
+    if (!selectedCrop) {
+      setAiError("Select a crop first to generate a description.");
       return;
     }
     setAiError("");
@@ -190,7 +193,7 @@ export default function AddBatchPage() {
         method: "POST",
         body: JSON.stringify({
           mode: "description",
-          cropName: form.crop.trim(),
+          cropName: selectedCrop.name,
           district: form.district || undefined,
           harvestDate: form.harvestDate || undefined,
           pricePerKg: Number(form.pricePerKg) || undefined,
@@ -210,8 +213,8 @@ export default function AddBatchPage() {
   }
 
   async function handleAiPriceSuggestion() {
-    if (!form.crop.trim()) {
-      setAiError("Enter Crop Type first to get a price suggestion.");
+    if (!selectedCrop) {
+      setAiError("Select a crop first to get a price suggestion.");
       return;
     }
     setAiError("");
@@ -221,7 +224,7 @@ export default function AddBatchPage() {
         method: "POST",
         body: JSON.stringify({
           mode: "price",
-          cropName: form.crop.trim(),
+          cropName: selectedCrop.name,
           district: form.district || undefined,
         }),
       })) as { text?: string };
@@ -296,8 +299,8 @@ export default function AddBatchPage() {
     const minOrder = Number(form.minOrder);
     const deliveryCharge = Number(form.deliveryCharge);
 
-    if (!form.crop.trim()) {
-      newErrors.crop = "Crop type is required.";
+    if (!form.cropId || !selectedCrop) {
+      newErrors.cropId = "Please select an active crop.";
     }
     if (!form.title.trim()) {
       newErrors.title = "Title is required.";
@@ -357,7 +360,7 @@ export default function AddBatchPage() {
       await apiFetch("/api/batches", {
         method: "POST",
         body: JSON.stringify({
-          cropName: form.crop.trim(),
+          cropId: form.cropId,
           title: form.title.trim(),
           description: form.description.trim(),
           image: imageUrl || undefined,
@@ -367,9 +370,6 @@ export default function AddBatchPage() {
           pricePerKg,
           minOrderKg: minOrder,
           deliveryCharge,
-          operatorName: user?.name ?? "",
-          operatorEmail: user?.email ?? "",
-          farmName: user?.farmName ?? "",
         }),
       });
 
@@ -438,19 +438,37 @@ export default function AddBatchPage() {
                 htmlFor="crop"
                 className="block text-sm font-semibold text-navy"
               >
-                Crop Type
+                Crop
               </label>
-              <input
+              <select
                 id="crop"
-                type="text"
-                placeholder="e.g. Himsagar Mango"
-                value={form.crop}
+                value={form.cropId}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, crop: event.target.value }))
+                  setForm((prev) => ({ ...prev, cropId: event.target.value }))
                 }
                 className={inputClass}
-              />
-              {errors.crop && <p className={errorClass}>{errors.crop}</p>}
+                disabled={cropsLoading}
+              >
+                <option value="">
+                  {cropsLoading ? "Loading crops..." : "Select a crop"}
+                </option>
+                {activeCrops.map((crop) => (
+                  <option key={crop._id} value={crop._id}>
+                    {crop.name}
+                  </option>
+                ))}
+              </select>
+              {errors.cropId && <p className={errorClass}>{errors.cropId}</p>}
+              {cropsError ? (
+                <p className={errorClass}>
+                  Could not load crops. Refresh the page and try again.
+                </p>
+              ) : !cropsLoading && activeCrops.length === 0 ? (
+                <p className="mt-1.5 text-xs font-medium text-amber-700">
+                  No active crops are available. Please ask an admin to add or
+                  activate crops.
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -804,14 +822,14 @@ export default function AddBatchPage() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold tracking-tight text-navy">
-                Crops
+                Active Crops
               </h2>
               <p className="mt-1 text-sm text-navy/60">
-                Crops available for harvest batches.
+                Active crops available for harvest batches.
               </p>
             </div>
             <span className="rounded-full bg-pear/40 px-3 py-1 text-xs font-semibold text-navy">
-              {crops.length}
+              {activeCrops.length}
             </span>
           </div>
 
@@ -821,19 +839,16 @@ export default function AddBatchPage() {
             <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
               {cropsError}
             </p>
-          ) : crops.length === 0 ? (
-            <p className="mt-4 text-sm text-navy/60">No crops yet</p>
+          ) : activeCrops.length === 0 ? (
+            <p className="mt-4 text-sm text-navy/60">No active crops yet</p>
           ) : (
             <ul className="mt-4 divide-y divide-navy/10">
-              {crops.map((crop) => (
+              {activeCrops.map((crop) => (
                 <li
                   key={crop._id}
                   className="flex items-center justify-between gap-3 py-3 text-sm"
                 >
                   <span className="font-semibold text-navy">{crop.name}</span>
-                  <span className="shrink-0 rounded-full bg-pear/40 px-2.5 py-0.5 text-xs font-semibold text-navy">
-                    {crop.category}
-                  </span>
                 </li>
               ))}
             </ul>

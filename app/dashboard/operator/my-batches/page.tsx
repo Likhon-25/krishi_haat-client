@@ -133,8 +133,15 @@ type ConfirmAction = {
   status?: "dispatched" | "delivered" | "cancelled";
 };
 
+type CropOption = {
+  _id: string;
+  name: string;
+  category: string;
+  isActive?: boolean;
+};
+
 type EditForm = {
-  cropName: string;
+  cropId: string;
   title: string;
   description: string;
   district: string;
@@ -159,6 +166,7 @@ export default function MyBatchesPage() {
   const [editErrors, setEditErrors] = useState<EditErrors>({});
   const [editError, setEditError] = useState("");
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const [crops, setCrops] = useState<CropOption[]>([]);
 
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const [confirmError, setConfirmError] = useState("");
@@ -174,6 +182,16 @@ export default function MyBatchesPage() {
       )
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    apiFetch("/api/crops")
+      .then((data) => setCrops(Array.isArray(data) ? data : []))
+      .catch(() => {
+        // The edit form falls back to the batch's current crop if crops fail to load.
+      });
+  }, []);
+
+  const activeCrops = crops.filter((crop) => crop.isActive !== false);
 
   async function refreshBatches() {
     try {
@@ -202,7 +220,7 @@ export default function MyBatchesPage() {
 
       setEditBatch(fresh);
       setEditForm({
-        cropName: fresh.cropName ?? "",
+        cropId: fresh.cropId ?? "",
         title: fresh.title ?? "",
         description: fresh.description ?? "",
         district: fresh.district ?? "",
@@ -234,8 +252,8 @@ export default function MyBatchesPage() {
     const deliveryCharge = Number(editForm.deliveryCharge);
     const soldKg = editBatch.totalKg - editBatch.availableKg;
 
-    if (!editForm.cropName.trim()) {
-      newErrors.cropName = "Crop name is required.";
+    if (!editForm.cropId) {
+      newErrors.cropId = "Please select a crop.";
     }
     if (!editForm.title.trim()) {
       newErrors.title = "Title is required.";
@@ -275,7 +293,7 @@ export default function MyBatchesPage() {
       await apiFetch(`/api/batches/${editBatch._id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          cropName: editForm.cropName.trim(),
+          cropId: editForm.cropId,
           title: editForm.title.trim(),
           description: editForm.description.trim(),
           district: editForm.district,
@@ -726,27 +744,38 @@ export default function MyBatchesPage() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label
-                    htmlFor="edit-cropName"
+                    htmlFor="edit-cropId"
                     className="block text-sm font-semibold text-navy"
                   >
-                    Crop Name
+                    Crop
                   </label>
-                  <input
-                    id="edit-cropName"
-                    type="text"
-                    placeholder="e.g. Himsagar Mango"
-                    value={editForm.cropName}
+                  <select
+                    id="edit-cropId"
+                    value={editForm.cropId}
                     onChange={(event) =>
                       setEditForm((prev) =>
-                        prev
-                          ? { ...prev, cropName: event.target.value }
-                          : prev,
+                        prev ? { ...prev, cropId: event.target.value } : prev,
                       )
                     }
                     className={inputClass}
-                  />
-                  {editErrors.cropName && (
-                    <p className={errorClass}>{editErrors.cropName}</p>
+                  >
+                    <option value="">Select a crop</option>
+                    {editBatch.cropId &&
+                      !activeCrops.some(
+                        (crop) => crop._id === editBatch.cropId,
+                      ) && (
+                        <option value={editBatch.cropId}>
+                          {editBatch.cropName} (inactive)
+                        </option>
+                      )}
+                    {activeCrops.map((crop) => (
+                      <option key={crop._id} value={crop._id}>
+                        {crop.name}
+                      </option>
+                    ))}
+                  </select>
+                  {editErrors.cropId && (
+                    <p className={errorClass}>{editErrors.cropId}</p>
                   )}
                 </div>
 

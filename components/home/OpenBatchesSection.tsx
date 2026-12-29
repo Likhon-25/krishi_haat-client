@@ -25,7 +25,7 @@ export default function OpenBatchesSection() {
   useEffect(() => {
     const controller = new AbortController();
 
-    apiFetch("/api/batches?sort=latest&limit=6", {
+    apiFetch("/api/batches?sort=latest&limit=6&inStock=true", {
       auth: false,
       signal: controller.signal,
     })

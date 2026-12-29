@@ -1,10 +1,16 @@
 export const CROP_CATEGORIES = [
-  "Fruit",
-  "Vegetable",
-  "Rice & Grain",
-  "Fish",
-  "Honey & Dairy",
-  "Spice",
+  "Vegetables",
+  "Fruits",
+  "Rice & Paddy",
+  "Pulses",
+  "Spices",
+  "Oilseeds",
+  "Cereals & Grains",
+  "Flowers",
+  "Herbs",
+  "Nuts",
+  "Sugar Crops",
+  "Other Crops",
 ] as const;
 
 export type CropCategory = (typeof CROP_CATEGORIES)[number];

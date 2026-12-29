@@ -88,22 +88,12 @@ export default function BatchCard({ batch }: BatchCardProps) {
         </ul>
 
         <div className="mt-auto pt-5">
-          {isSoldOut ? (
-            <button
-              type="button"
-              disabled
-              className="inline-flex w-full cursor-not-allowed items-center justify-center rounded-full bg-navy/10 px-5 py-2.5 text-sm font-semibold text-navy/45"
-            >
-              View Details
-            </button>
-          ) : (
-            <Link
-              href={`/batches/${batch._id}`}
-              className="inline-flex w-full items-center justify-center rounded-full bg-pear px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-pear/85"
-            >
-              View Details
-            </Link>
-          )}
+          <Link
+            href={`/batches/${batch._id}`}
+            className="inline-flex w-full items-center justify-center rounded-full bg-pear px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-pear/85"
+          >
+            View Details
+          </Link>
         </div>
       </div>
     </article>
