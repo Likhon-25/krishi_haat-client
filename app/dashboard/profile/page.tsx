@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth-client";
+import { convertImageToJpeg } from "@/lib/convert-image";
 import { toast } from "@/lib/toast";
 
 const districts = [
@@ -87,13 +88,6 @@ type ProfileUser = {
 };
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const allowedImageTypes = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-];
-
 export default function ProfilePage() {
   const router = useRouter();
   const { data: session, isPending, refetch } = useSession();
@@ -169,7 +163,7 @@ export default function ProfilePage() {
     .join("")
     .toUpperCase();
 
-  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     setImageError("");
     setMessage("");
@@ -181,13 +175,6 @@ export default function ProfilePage() {
       return;
     }
 
-    if (!allowedImageTypes.includes(file.type)) {
-      setImageFile(null);
-      setImagePreview("");
-      setImageError("Image must be a JPEG, PNG, WebP or GIF file.");
-      return;
-    }
-
     if (file.size > MAX_IMAGE_BYTES) {
       setImageFile(null);
       setImagePreview("");
@@ -195,8 +182,19 @@ export default function ProfilePage() {
       return;
     }
 
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    try {
+      const convertedFile = await convertImageToJpeg(file);
+      setImageFile(convertedFile);
+      setImagePreview(URL.createObjectURL(convertedFile));
+    } catch (conversionError) {
+      setImageFile(null);
+      setImagePreview("");
+      setImageError(
+        conversionError instanceof Error
+          ? conversionError.message
+          : "Image conversion failed.",
+      );
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -321,7 +319,7 @@ export default function ProfilePage() {
                 <input
                   id="profile-photo"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  accept="image/*"
                   onChange={handleImageChange}
                   disabled={saving}
                   className="mt-2 block w-full cursor-pointer rounded-xl border border-navy/15 bg-ghost text-sm text-navy/70 file:mr-4 file:border-0 file:bg-pear file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-navy focus:outline-none focus:ring-2 focus:ring-pear disabled:cursor-not-allowed disabled:opacity-60"
@@ -332,7 +330,7 @@ export default function ProfilePage() {
                   </p>
                 )}
                 <p className="mt-1.5 text-xs text-navy/50">
-                  JPEG, PNG, WebP or GIF up to 8 MB. Click Save Changes to apply.
+                  Any image up to 8 MB. It will be converted to JPEG before upload.
                 </p>
               </div>
 

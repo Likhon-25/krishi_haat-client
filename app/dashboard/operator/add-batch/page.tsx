@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2, Sparkles } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
+import { convertImageToJpeg } from "@/lib/convert-image";
 import { toast } from "@/lib/toast";
 
 const districts = [
@@ -98,13 +99,6 @@ type FormErrors = Partial<Record<keyof FormState, string>> & {
 };
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const allowedImageTypes = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-];
-
 type CropItem = {
   _id: string;
   name: string;
@@ -551,22 +545,13 @@ export default function AddBatchPage() {
                 key={resetKey}
                 id="image"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={(event) => {
+                accept="image/*"
+                onChange={async (event) => {
                   const file = event.target.files?.[0] ?? null;
 
                   if (!file) {
                     setImageFile(null);
                     setErrors((prev) => ({ ...prev, image: undefined }));
-                    return;
-                  }
-
-                  if (!allowedImageTypes.includes(file.type)) {
-                    setImageFile(null);
-                    setErrors((prev) => ({
-                      ...prev,
-                      image: "Image must be a JPEG, PNG, WebP or GIF file.",
-                    }));
                     return;
                   }
 
@@ -579,14 +564,26 @@ export default function AddBatchPage() {
                     return;
                   }
 
-                  setImageFile(file);
-                  setErrors((prev) => ({ ...prev, image: undefined }));
+                  try {
+                    const convertedFile = await convertImageToJpeg(file);
+                    setImageFile(convertedFile);
+                    setErrors((prev) => ({ ...prev, image: undefined }));
+                  } catch (conversionError) {
+                    setImageFile(null);
+                    setErrors((prev) => ({
+                      ...prev,
+                      image:
+                        conversionError instanceof Error
+                          ? conversionError.message
+                          : "Image conversion failed.",
+                    }));
+                  }
                 }}
                 className="mt-2 block w-full cursor-pointer rounded-xl border border-navy/20 bg-ghost text-sm text-navy/70 file:mr-4 file:border-0 file:bg-pear file:px-4 file:py-3 file:text-sm file:font-semibold file:text-navy focus:outline-none focus:ring-2 focus:ring-pear disabled:cursor-not-allowed"
               />
               {errors.image && <p className={errorClass}>{errors.image}</p>}
               <p className="mt-1.5 text-xs text-navy/50">
-                Optional. JPEG, PNG, WebP or GIF up to 8 MB.
+                Optional. Any image up to 8 MB. It will be converted to JPEG before upload.
               </p>
             </div>
 
